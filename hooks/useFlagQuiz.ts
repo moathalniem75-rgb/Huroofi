@@ -1,0 +1,5 @@
+import { useState, useCallback } from 'react';
+import { flagQuestions } from '@/services/flag';
+import { useProgress } from './useProgress';
+import { playAudio } from '@/services/audio';
+export function useFlagQuiz(){const {awardFlag}=useProgress();const [active,setActive]=useState(false);const [index,setIndex]=useState(0);const [score,setScore]=useState(0);const [choice,setChoice]=useState<number|null>(null);const [done,setDone]=useState(false);const start=useCallback(()=>{setActive(true);setIndex(0);setScore(0);setChoice(null);setDone(false);},[]);const choose=useCallback((n:number)=>{if(choice!==null)return;setChoice(n);if(n===flagQuestions[index].correct){setScore(s=>s+1);void playAudio('cheer_step.mp3');}},[choice,index]);const next=useCallback(()=>{if(choice===null)return;if(index===2){awardFlag(score);setDone(true);if(score>0)void playAudio('cheer_success.mp3');}else{setIndex(i=>i+1);setChoice(null);}},[choice,index,score,awardFlag]);return {active,index,score,choice,done,start,choose,next,close:()=>setActive(false)};}

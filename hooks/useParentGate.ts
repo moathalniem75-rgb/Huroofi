@@ -1,0 +1,2 @@
+import {useState,useCallback} from 'react';
+export function useParentGate(){const [allowed,setAllowed]=useState(false);const [answer,setAnswer]=useState('');const [error,setError]=useState('');const submit=useCallback(()=>{const normalized=answer.trim().replace(/[٠-٩]/g,n=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(n))).replace(/[۰-۹]/g,n=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(n)));if(normalized==='7'){setAllowed(true);setError('');}else{setError('الإجابة غير صحيحة. اطلب مساعدة ولي الأمر.');}},[answer]);return {allowed,answer,setAnswer,error,submit};}

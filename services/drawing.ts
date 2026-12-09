@@ -1,0 +1,43 @@
+export interface Point {x:number;y:number}
+export interface Guide { strokes: Point[][]; dots: Point[]; targets: Point[] }
+function points(values:number[][]):Point[]{return values.map(([x,y])=>({x,y}));}
+function sample(stroke:Point[]){const out:Point[]=[];for(let i=0;i<stroke.length-1;i++){const a=stroke[i],b=stroke[i+1];const n=Math.max(1,Math.ceil(Math.hypot(a.x-b.x,a.y-b.y)/14));for(let j=0;j<n;j++)out.push({x:a.x+(b.x-a.x)*j/n,y:a.y+(b.y-a.y)*j/n});}out.push(stroke[stroke.length-1]);return out;}
+const bowl=points([[245,165],[235,188],[211,204],[178,212],[132,213],[90,206],[65,190],[57,168]]);
+const jim=points([[225,110],[183,93],[142,102],[206,126],[171,145],[116,164],[88,187],[94,219],[125,237],[163,238]]);
+const sin=points([[250,132],[239,156],[222,155],[213,135],[199,157],[181,156],[173,135],[164,171],[144,198],[115,213],[85,209],[66,190],[59,165]]);
+const sad=points([[248,148],[243,123],[216,115],[192,127],[175,154],[205,160],[245,151],[173,156],[156,189],[126,208],[95,211],[69,194],[60,164]]);
+const ain=points([[211,107],[188,91],[158,97],[149,120],[182,138],[219,133],[173,153],[127,178],[105,208],[118,235],[150,243],[184,240]]);
+export function getGuide(id:number):Guide {let strokes:Point[][]=[];let dots:Point[]=[];
+ switch(id){
+ case 1:strokes=[points([[170,65],[171,220]]),points([[172,32],[160,26],[151,35],[167,44],[147,48]])];break;
+ case 2:strokes=[bowl];dots=points([[150,244]]);break;
+ case 3:strokes=[bowl];dots=points([[138,128],[166,128]]);break;
+ case 4:strokes=[bowl];dots=points([[137,128],[166,128],[151,105]]);break;
+ case 5:strokes=[jim];dots=points([[162,195]]);break;
+ case 6:strokes=[jim];break;
+ case 7:strokes=[jim];dots=points([[177,66]]);break;
+ case 8:strokes=[points([[190,115],[213,145],[222,175],[203,188],[152,191],[122,183]])];break;
+ case 9:strokes=[points([[190,115],[213,145],[222,175],[203,188],[152,191],[122,183]])];dots=points([[190,80]]);break;
+ case 10:strokes=[points([[204,130],[212,165],[204,200],[179,224],[148,237],[115,235]])];break;
+ case 11:strokes=[points([[204,130],[212,165],[204,200],[179,224],[148,237],[115,235]])];dots=points([[200,94]]);break;
+ case 12:strokes=[sin];break;
+ case 13:strokes=[sin];dots=points([[194,95],[222,95],[208,71]]);break;
+ case 14:strokes=[sad];break;
+ case 15:strokes=[sad];dots=points([[218,81]]);break;
+ case 16:strokes=[points([[232,155],[229,125],[205,115],[173,139],[151,173],[210,173],[242,164]]),points([[170,169],[170,66]])];break;
+ case 17:strokes=[points([[232,155],[229,125],[205,115],[173,139],[151,173],[210,173],[242,164]]),points([[170,169],[170,66]])];dots=points([[224,82]]);break;
+ case 18:strokes=[ain];break;
+ case 19:strokes=[ain];dots=points([[181,62]]);break;
+ case 20:strokes=[points([[235,146],[222,131],[207,139],[205,156],[224,165],[238,153],[235,182],[218,200],[178,212],[125,212],[81,199],[58,174]])];dots=points([[220,94]]);break;
+ case 21:strokes=[points([[226,121],[212,108],[195,121],[198,139],[220,145],[231,130],[233,176],[215,208],[181,225],[130,230],[92,216],[73,189],[70,159]])];dots=points([[196,74],[225,74]]);break;
+ case 22:strokes=[points([[227,67],[228,184],[205,203],[160,211],[111,208],[77,191],[65,169]]),points([[170,104],[154,113],[166,125],[143,132]])];break;
+ case 23:strokes=[points([[216,64],[219,181],[197,210],[158,223],[116,216],[94,195],[89,169]])];break;
+ case 24:strokes=[points([[228,162],[212,140],[190,141],[181,160],[197,178],[218,169],[179,178],[146,191],[144,242]])];break;
+ case 25:strokes=[points([[229,134],[238,177],[219,206],[185,221],[139,222],[105,204],[90,177],[91,144]])];dots=points([[165,115]]);break;
+ case 26:strokes=[points([[213,147],[205,119],[178,111],[150,125],[143,153],[157,178],[186,184],[208,170],[213,147],[176,159],[158,176]])];break;
+ case 27:strokes=[points([[214,141],[199,124],[178,128],[173,149],[193,164],[213,154],[213,184],[192,216],[160,233],[124,232]])];break;
+ case 28:strokes=[points([[218,118],[194,115],[179,131],[183,153],[213,173],[229,191],[215,211],[177,228],[129,229],[92,211],[75,184],[75,155]])];dots=points([[139,261],[168,261]]);break;
+ }
+ return {strokes,dots,targets:[...strokes.flatMap(sample),...dots]};
+}
+export function distance(a:Point,b:Point){return Math.hypot(a.x-b.x,a.y-b.y);}
