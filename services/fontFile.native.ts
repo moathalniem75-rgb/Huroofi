@@ -1,13 +1,14 @@
 import { Asset } from 'expo-asset';
 import { Cairo_700Bold } from '@expo-google-fonts/cairo';
-import { readAsStringAsync, EncodingType } from 'expo-file-system/legacy';
-import { Buffer } from 'buffer';
+import { readFontFileBytes, type FontFileSystem } from './fontBytes';
 
 // This is the same bundled module already loaded by the app's font provider.
-export async function readBundledFont(): Promise<Buffer> {
+export async function readBundledFont(): Promise<Uint8Array> {
   const asset = Asset.fromModule(Cairo_700Bold);
   if (!asset.localUri) await asset.downloadAsync();
   if (!asset.localUri) throw new Error('Bundled Cairo font is not available locally');
-  const base64 = await readAsStringAsync(asset.localUri, { encoding: EncodingType.Base64 });
-  return Buffer.from(base64, 'base64');
+  // The root entry works with both Expo filesystem API generations. Loading it
+  // only here prevents optional native initialization from blocking app launch.
+  const fileSystem = await import('expo-file-system');
+  return readFontFileBytes(fileSystem as unknown as FontFileSystem, asset.localUri);
 }

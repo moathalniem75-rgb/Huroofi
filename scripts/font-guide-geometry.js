@@ -5,6 +5,25 @@ const VIEW = 300;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 function readTrueType(buffer) {
+ // Node builds can pass Buffer unchanged. Hermes/web pass Uint8Array instead,
+ // avoiding a new Node Buffer dependency in the mobile startup bundle.
+ if (typeof buffer.readUInt16BE !== 'function') {
+  if (!(buffer instanceof Uint8Array)) throw new Error('Expected bundled font bytes');
+  const bytes = new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  buffer = Object.assign(bytes, {
+   readUInt16BE: offset => view.getUint16(offset, false),
+   readUInt32BE: offset => view.getUint32(offset, false),
+   readInt16BE: offset => view.getInt16(offset, false),
+   readInt8: offset => view.getInt8(offset),
+   toString: (encoding, start, end) => {
+    if (encoding !== 'ascii') throw new Error('Unsupported font table encoding');
+    let text = '';
+    for (let index = start; index < end; index++) text += String.fromCharCode(bytes[index]);
+    return text;
+   },
+  });
+ }
  const tables = {};
  for (let index = 0; index < buffer.readUInt16BE(4); index++) {
   const p = 12 + index * 16;

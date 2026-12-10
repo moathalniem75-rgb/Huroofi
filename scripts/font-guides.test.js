@@ -10,6 +10,14 @@ const guides = deriveFontGuides(buffer);
 const recognizer = loadRecognizer(root);
 
 // Uses the real bundled Cairo TTF, not fixture coordinates or a different font.
+test('portable Uint8Array font bytes produce the same guides as Node Buffer', () => {
+ const bytes = new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+ assert.deepEqual(deriveFontGuides(bytes), guides);
+ // Respect an offset into a larger byte array, as native readers may return one.
+ const padded = new Uint8Array(buffer.byteLength + 16);
+ padded.set(bytes, 8);
+ assert.deepEqual(deriveFontGuides(padded.subarray(8, 8 + bytes.byteLength)), guides);
+});
 test('actual bundled Cairo font contains each requested glyph', () => {
  const font = readTrueType(buffer);
  for (const char of ['ج', 'ح', 'خ', 'ه']) assert.ok(font.glyph(char).length > 0);
