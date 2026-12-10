@@ -1,8 +1,8 @@
 # Bundled letter recordings
 
-Letter Sounds uses the exact mapping in `constants/letterSounds.ts`. Recordings stay in `assets/audio/` with their original filenames. The empty/legacy `assets/audio/registry.ts` is not used by playback and is not modified.
+Letter Sounds uses the exact mapping in `constants/letterSounds.ts`. Recordings stay in `assets/audio/` with their original filenames. `assets/audio/registry.ts` is not used by playback and is never modified.
 
-| Order | Letter | Bundled recording |
+| Order | Letter | Required recording |
 |---|---|---|
 |01|ا|assets/audio/alif.mp4|
 |02|ب|assets/audio/baa.mp4|
@@ -35,28 +35,52 @@ Letter Sounds uses the exact mapping in `constants/letterSounds.ts`. Recordings 
 
 `ح` uses `haa.mp4`; `ه` uses `haa2.mp4`. Likewise, `ت` uses `taa.mp4`, while `ط` uses `taa2.mp4`. These are separate recordings, not aliases.
 
+## Missing assets and build safety
+
+The reported compilation error was caused by an absent `assets/audio/alif.mp4`, not by a platform-only library. Putting a missing static `require` inside a function or try/catch still fails Metro compilation.
+
+`node scripts/prepare-assets.js`, automatically called by Expo config, now inspects the exact filenames read-only and generates `constants/letterSoundAssets.ts`. This external manifest contains static requires only for existing, nonempty recordings. Missing files do not prevent compilation; their letter cards remain visible and tapping them logs the full missing filename and displays a retry message. No substitute sound or silent placeholder is used in Letter Sounds.
+
+After restoring/syncing the original MP4 files, restart Expo/Live Preview or run:
+
+```sh
+node scripts/prepare-assets.js
+```
+
+This regenerates the manifest and bundles the real recordings locally. All 28 nonempty, playable files must be present before releasing the app; compilation succeeding with missing audio does not mean those letters can play. The script does not download or fabricate recordings.
+
 ## Playback
 
-- Expo AV plays the audio track from the bundled MP4; no video UI, TTS, downloads, or network requests are used.
-- Tapping a new letter stops and unloads the previous recording before loading the next. Rapid taps are serialized and stale loads cannot start playback.
+- Expo AV plays the audio track from each bundled MP4; no video UI, TTS, downloads, or network calls are used.
+- Tapping a new letter stops and unloads the previous sound before loading the next. Rapid taps are serialized and stale loads cannot start playback.
+- The grid retains alphabet data order and displays each row right-to-left.
 - Leaving Letter Sounds stops playback; the parent mute setting is respected.
-- Runtime loading/playback failures log the filename and error with an `[audio]` prefix, return safely, and show a retry message on the screen. Letter Sounds never substitutes a different letter or silence for a failed recording.
-- All 28 files must remain present for Metro to bundle the app. Runtime error handling cannot make a deleted static build asset available.
+- Runtime load/playback failures log the filename and error with an `[audio]` prefix and return safely.
 
 ## Asset preparation safety
 
-`node scripts/prepare-assets.js` (also called by Expo config) prepares only the icon, word data, and word illustrations. It does not create, write, rename, move, or delete anything in `assets/audio/`, and no longer overwrites this document or the external sound mapping.
+The script prepares the icon, word data/illustrations, and external `constants/letterSoundAssets.ts` manifest. It never creates, writes, renames, moves, or deletes anything in `assets/audio/`, nor does it overwrite `constants/letterSounds.ts` or this document. A conflicting file named `assets/audio` is left untouched.
 
-Separate letter-name, madd, and cheer recordings have not been supplied in this session. Those other activities retain their existing explicitly identified development silence in memory; they are not replaced by the letter/fatha recordings. No MP3 placeholder files are generated. Their old logical keys remain `name_01.mp3` … `name_28.mp3`, `madd_XX_a/u/i.mp3`, `cheer_success.mp3`, and `cheer_step.mp3`; supplying those files later will require a separate external registry integration.
+Separate letter-name, madd, and cheer recordings have not been supplied in this session. Those other activities retain their previously identified development silence in memory; they are not replaced by letter/fatha recordings. No MP3 placeholder files are generated. Their logical keys remain `name_01.mp3` … `name_28.mp3`, `madd_XX_a/u/i.mp3`, `cheer_success.mp3`, and `cheer_step.mp3`; supplying those recordings later requires a separate external registry integration.
 
 ## Checks
-
-Run the preservation and mapping regression tests locally:
 
 ```sh
 node --test scripts/prepare-assets.test.js
 ```
 
-Tests cover unchanged audio contents, repeated script runs, an empty registry, a missing audio folder, a conflicting GitHub file, protected documentation/mapping, and the exact 28-letter mapping. Tests were added but cannot be executed from the editor tools in this session.
+Regression tests cover unchanged audio contents, repeated preparation, empty registries, missing/conflicting audio folders, protected metadata/documentation, regeneration after restoring/removing fixture audio, and the exact alphabet mapping. Tests were added but cannot be run with the editor tools available in this session.
 
-On a device, test all 28 recordings (especially ح/ه and ت/ط), rapidly alternate letters, navigate away during loading/playback, and toggle mute. Repeat in airplane mode before publishing.
+On a device, test all 28 recordings (especially ح/ه and ت/ط), rapid taps, leaving during loading/playback, and parent mute. Repeat in airplane mode before publishing.
+
+## Files changed in this implementation
+
+- `constants/letterSounds.ts` — exact 28-letter mapping.
+- `constants/letterSoundAssets.ts` — generated, build-safe audio imports outside the audio folder.
+- `services/audio.ts` — serialized playback, stopping/unloading, safe error logging.
+- `hooks/useLetterSounds.ts` — screen playback state and cleanup.
+- `components/feature/Sounds.tsx` — real-recording UI and errors.
+- `components/feature/LetterGrid.tsx` — ordered RTL tiles and selection.
+- `scripts/prepare-assets.js` — read-only audio inspection and external manifest generation.
+- `scripts/prepare-assets.test.js` — preservation and missing-asset regression tests.
+- `docs/AUDIO_FILES.md` — mapping, missing-file recovery, and changed-file list.
