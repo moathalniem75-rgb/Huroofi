@@ -1,8 +1,52 @@
-import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { Screen, Card, ArabicText, SectionHeading, Icon } from '@/components/ui/Kit';
 import { LetterGrid } from './LetterGrid';
-import { colors,fonts } from '@/constants/theme';
-import { useProgress } from '@/hooks/useProgress';
-import { playAudio,audioName } from '@/services/audio';
+import { colors, fonts, space } from '@/constants/theme';
+import { useLetterSounds } from '@/hooks/useLetterSounds';
+
 interface SoundsProps {}
-export function Sounds({}:SoundsProps){const [selected,setSelected]=useState(0);const {progress,setLastLetter}=useProgress();return <Screen title="أصوات الحروف" subtitle="تسجيلات مضمّنة · اسمع وردّد"><Card color={colors.mint}><ArabicText style={{fontFamily:fonts.bold,fontSize:20}}>اسمع الحرف وردّده</ArabicText><ArabicText style={{fontSize:14,color:colors.primary}}>المس بطاقة الحرف واستمع ثم ردّد. الأصوات محفوظة داخل التطبيق وتعمل دون إنترنت.</ArabicText></Card><Card color={colors.yellow}><ArabicText style={{fontSize:12}}>التسجيلات الحالية صامتة ومؤقتة، وتُستبدل بملفاتك قبل النشر.{progress.muted?' الصوت مكتوم من إعدادات ولي الأمر.':''}</ArabicText></Card><SectionHeading title="حروفنا من أ إلى ي"/><LetterGrid sounds selected={selected} onSelect={letter=>{setSelected(letter.id);setLastLetter(letter.id);void playAudio(audioName('letter',letter.id));}}/>{selected?<Card><Icon name="volume-high"/><ArabicText>المس أي حرف لتسمعه مرة أخرى.</ArabicText></Card>:null}</Screen>;}
+
+export function Sounds({}: SoundsProps) {
+  const { letters, selected, selectLetter, statusText, playbackState, muted, ready } = useLetterSounds();
+  const failed = playbackState === 'error' && !muted;
+
+  return (
+    <Screen title="أصوات الحروف" subtitle="تسجيلات مضمّنة · اسمع وردّد">
+      <Card color={colors.mint}>
+        <ArabicText style={styles.title}>اسمع الحرف وردّده</ArabicText>
+        <ArabicText style={styles.description}>
+          المس بطاقة الحرف واستمع ثم ردّد. الأصوات محفوظة داخل التطبيق وتعمل دون إنترنت.
+        </ArabicText>
+      </Card>
+      {muted ? (
+        <Card color={colors.yellow}>
+          <ArabicText>الصوت مكتوم من إعدادات ولي الأمر.</ArabicText>
+        </Card>
+      ) : null}
+      <SectionHeading title="حروفنا من أ إلى ي" />
+      <LetterGrid
+        items={letters}
+        sounds
+        selected={selected}
+        disabled={!ready}
+        onSelect={selectLetter}
+      />
+      {selected ? (
+        <Card color={failed ? colors.pink : colors.surface}>
+          <View accessibilityLiveRegion="polite" style={styles.status}>
+            <Icon name={failed ? 'alert-circle-outline' : muted ? 'volume-off' : 'volume-high'} color={failed ? colors.error : colors.primary} />
+            <ArabicText style={[styles.statusText, failed ? styles.error : null]}>{statusText}</ArabicText>
+          </View>
+        </Card>
+      ) : null}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  title: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 34 },
+  description: { fontSize: 16, lineHeight: 28, color: colors.primary },
+  status: { flexDirection: 'row-reverse', alignItems: 'center', gap: space.sm },
+  statusText: { flex: 1 },
+  error: { color: colors.error },
+});
