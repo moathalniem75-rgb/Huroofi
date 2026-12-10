@@ -60,6 +60,14 @@ function prepareLetterSoundAssets(root = path.resolve(__dirname, '..')) {
   + entries.join('\n') + '\n};\n';
  const manifest = path.join(root, 'constants', 'letterSoundAssets.ts');
  const previous = fs.existsSync(manifest) ? fs.readFileSync(manifest, 'utf8') : '';
+ // A config/bootstrap run may temporarily see no uploaded recordings. Never
+ // replace an already populated manifest with {}, disabling every sound.
+ // An initially empty project still omits unavailable files as before.
+ const hasPreviousRecordings = /require\(['"]\.\.\/assets\/audio\/[^'"]+['"]\)/.test(previous);
+ if (entries.length === 0 && hasPreviousRecordings) {
+  console.warn('[audio] No recordings are visible to asset preparation; preserving the existing local require() manifest. If files were deliberately removed, update constants/letterSoundAssets.ts explicitly.');
+  return;
+ }
  if (previous !== output) {
   fs.writeFileSync(manifest, output);
   if (missing.length) {

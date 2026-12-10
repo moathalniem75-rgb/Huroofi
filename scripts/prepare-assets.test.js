@@ -94,7 +94,7 @@ test('does not overwrite the exact mapping or audio documentation', t => {
   assert.equal(fs.readFileSync(path.join(root, 'docs', 'AUDIO_FILES.md'), 'utf8'), 'user documentation');
 });
 
-test('omits empty recordings and regenerates after audio is restored or removed', t => {
+test('omits initially empty recordings but preserves a populated manifest when no files are visible', t => {
   const root = temporaryProject(t);
   const audio = path.join(root, 'assets', 'audio');
   fs.mkdirSync(audio);
@@ -104,10 +104,37 @@ test('omits empty recordings and regenerates after audio is restored or removed'
   fs.writeFileSync(path.join(audio, 'alif.mp4'), Buffer.from([0, 1, 2, 255]));
   prepareLetterSoundAssets(root);
   assert.deepEqual(getBundledFiles(root), ['alif.mp4']);
+  const populatedManifest = getManifest(root);
   // Remove only this disposable test fixture, never the actual user recordings.
   fs.unlinkSync(path.join(audio, 'alif.mp4'));
   prepareLetterSoundAssets(root);
-  assert.deepEqual(getBundledFiles(root), []);
+  assert.equal(getManifest(root), populatedManifest);
+  assert.deepEqual(getBundledFiles(root), ['alif.mp4']);
+  fs.writeFileSync(path.join(audio, 'alif.mp4'), Buffer.from([0, 1, 2, 255]));
+  prepareLetterSoundAssets(root);
+  assert.equal(getManifest(root), populatedManifest);
+});
+
+test('a temporary unavailable audio folder cannot erase all 28 local requires', t => {
+  const root = temporaryProject(t);
+  const audio = path.join(root, 'assets', 'audio');
+  fs.mkdirSync(audio);
+  const mapping = fs.readFileSync(path.join(root, 'constants', 'letterSounds.ts'), 'utf8');
+  const filenames = [...mapping.matchAll(/file:\s*'([a-z0-9]+\.mp4)'/g)].map(match => match[1]);
+  assert.equal(filenames.length, 28);
+  for (const filename of filenames) fs.writeFileSync(path.join(audio, filename), Buffer.from([1, 2, 3]));
+  prepareLetterSoundAssets(root);
+  const populatedManifest = getManifest(root);
+  const before = snapshot(audio);
+  // Move only disposable fixtures to simulate a bootstrap without asset access.
+  const unavailable = path.join(root, 'assets', 'unavailable-test-audio');
+  fs.renameSync(audio, unavailable);
+  prepareLetterSoundAssets(root);
+  prepareLetterSoundAssets(root);
+  assert.equal(getManifest(root), populatedManifest);
+  assert.deepEqual(getBundledFiles(root), filenames);
+  assert.deepEqual(snapshot(unavailable), before);
+  assert.equal(fs.existsSync(audio), false);
 });
 
 test('external mapping keeps all 28 exact filenames in Arabic alphabet order', () => {
