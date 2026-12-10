@@ -2,6 +2,20 @@ const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 const vm = require('vm');
+
+// GitHub can create a file named assets/audio instead of the audio folder.
+// Preserve that file before creating the directory; never discard user content.
+function ensureAssetDirectory(directory) {
+ if (fs.existsSync(directory)) {
+  if (fs.statSync(directory).isDirectory()) return;
+  const backupBase = `${directory}.github-original`;
+  let backup = backupBase;
+  let index = 1;
+  while (fs.existsSync(backup)) backup = `${backupBase}.${index++}`;
+  fs.renameSync(directory, backup);
+ }
+ fs.mkdirSync(directory, { recursive: true });
+}
 function crc32(buffer) { let crc=0xffffffff; for(const byte of buffer){crc^=byte;for(let k=0;k<8;k++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}return (crc^0xffffffff)>>>0; }
 function pngChunk(type,data){const name=Buffer.from(type);const length=Buffer.alloc(4);length.writeUInt32BE(data.length);const crc=Buffer.alloc(4);crc.writeUInt32BE(crc32(Buffer.concat([name,data])));return Buffer.concat([length,name,data,crc]);}
 function createIcon(root){const dir=path.join(root,'assets/images');fs.mkdirSync(dir,{recursive:true});const file=path.join(dir,'icon.png');if(fs.existsSync(file))return;const size=1024;const pixels=Buffer.alloc(size*(size*4+1));for(let y=0;y<size;y++){const start=y*(size*4+1);pixels[start]=0;for(let x=0;x<size;x++){const bowl=Math.abs(Math.hypot((x-512)*0.85,y-480)-225)<23&&y>475;const sides=((x>225&&x<273)||(x>750&&x<798))&&y>420&&y<515;const dot=Math.hypot(x-512,y-800)<34;const corner=Math.hypot(x-810,y-200)<45;const color=bowl||sides?[31,122,99]:dot||corner?[228,188,73]:[250,246,236];const offset=start+1+x*4;pixels[offset]=color[0];pixels[offset+1]=color[1];pixels[offset+2]=color[2];pixels[offset+3]=255;}}const ihdr=Buffer.alloc(13);ihdr.writeUInt32BE(size,0);ihdr.writeUInt32BE(size,4);ihdr[8]=8;ihdr[9]=6;fs.writeFileSync(file,Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),pngChunk('IHDR',ihdr),pngChunk('IDAT',zlib.deflateSync(pixels)),pngChunk('IEND',Buffer.alloc(0))]));}
@@ -9,7 +23,7 @@ function createWordData(root){const source=fs.readFileSync(path.join(root,'servi
 
 function prepareAssets(root = path.resolve(__dirname, '..')) {
  createIcon(root); createWordData(root);
- const dir=path.join(root,'assets/audio'); fs.mkdirSync(dir,{recursive:true});
+ const dir=path.join(root,'assets/audio'); ensureAssetDirectory(dir);
  const frame=Buffer.alloc(417); frame[0]=0xff; frame[1]=0xfb; frame[2]=0x90; frame[3]=0;
  const silence=Buffer.concat(Array(16).fill(frame));
  const names=[];
@@ -20,5 +34,5 @@ function prepareAssets(root = path.resolve(__dirname, '..')) {
  const table='| File | Location | Description |\n|---|---|---|\n'+names.map(n=>`| ${n} | assets/audio/${n} | ${n.startsWith('letter')?'Letter with fatha':n.startsWith('name')?'Arabic letter name':n.startsWith('madd')?'Madd syllable '+n.slice(-5,-4):n.includes('success')?'Completion cheer':'Step encouragement'} |`).join('\n');
  fs.mkdirSync(path.join(root,'docs'),{recursive:true}); fs.writeFileSync(path.join(root,'docs/AUDIO_FILES.md'),table+'\n');
 }
-module.exports={prepareAssets};
+module.exports={prepareAssets,ensureAssetDirectory};
 if(require.main===module) prepareAssets();
