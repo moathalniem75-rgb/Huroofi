@@ -51,8 +51,8 @@ export function ExerciseQuestion({ id }: ExerciseQuestionProps) {
 const styles = StyleSheet.create({
   progressRow: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center' },
   small: { fontSize: 13, color: colors.primary },
-  illustration: { height: 210, backgroundColor: colors.cream, borderRadius: radii.small, justifyContent: 'center', alignItems: 'center' },
-  image: { width: '100%', maxWidth: 260, height: 210 },
+  illustration: { width: 210, height: 210, maxWidth: '100%', alignSelf: 'center', backgroundColor: colors.cream, borderRadius: radii.small, overflow: 'hidden', justifyContent: 'center', alignItems: 'center' },
+  image: { width: '100%', height: '100%' },
   word: { fontSize: 40, lineHeight: 68, textAlign: 'center', fontFamily: fonts.bold },
   prompt: { fontFamily: fonts.bold, textAlign: 'center', fontSize: 18 },
   answers: { flexDirection: 'row-reverse', gap: space.xs }, flex: { flex: 1 },

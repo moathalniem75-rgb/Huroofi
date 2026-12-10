@@ -1,6 +1,6 @@
 import { useState, useMemo, useRef, useEffect, useCallback, Fragment } from 'react';
-import { View, StyleSheet, FlatList, Pressable, PanResponder, Animated, Platform, type ViewStyle } from 'react-native';
-import Svg, { Circle, Polyline, Text as SvgText } from 'react-native-svg';
+import { View, StyleSheet, FlatList, Pressable, PanResponder, Animated, Platform, ActivityIndicator, type ViewStyle } from 'react-native';
+import Svg, { Circle, Path, Polyline, Text as SvgText } from 'react-native-svg';
 import { Screen, Card, ArabicText, Button, Icon, Stars } from '@/components/ui/Kit';
 import { useDrawing } from '@/hooks/useDrawing';
 import { useDrawingLock } from '@/hooks/useDrawingLock';
@@ -24,13 +24,14 @@ export function Drawing({ initialId }: DrawingProps) {
     finally { current.current.lock.stop(); }
   }, []);
   const responder = useMemo(() => PanResponder.create({
-    onStartShouldSetPanResponder: () => true,
-    onStartShouldSetPanResponderCapture: () => true,
-    onMoveShouldSetPanResponder: () => true,
-    onMoveShouldSetPanResponderCapture: () => true,
+    onStartShouldSetPanResponder: () => current.current.game.ready,
+    onStartShouldSetPanResponderCapture: () => current.current.game.ready,
+    onMoveShouldSetPanResponder: () => current.current.game.ready,
+    onMoveShouldSetPanResponderCapture: () => current.current.game.ready,
     onShouldBlockNativeResponder: () => true,
     onPanResponderTerminationRequest: () => false,
     onPanResponderGrant: event => {
+      if (!current.current.game.ready) return;
       current.current.lock.start();
       const { locationX, locationY } = event.nativeEvent;
       current.current.game.begin({ x: locationX * 300 / Math.max(1, current.current.size.width),
@@ -77,11 +78,23 @@ export function Drawing({ initialId }: DrawingProps) {
       <View style={styles.canvasCard}>
         <View style={styles.canvasHeader}><ArabicText style={styles.description}>حرف {letter.name}</ArabicText><ArabicText style={styles.smallLetter}>{letter.letter}</ArabicText></View>
         <View accessibilityLabel={`لوحة رسم حرف ${letter.name}، ابدأ من النقطة ١`} style={[styles.canvas, styles.webCanvas]}
-          onTouchStart={lock.start} onTouchCancel={finishDrawing}
+          onTouchStart={() => { if (game.ready) lock.start(); }} onTouchCancel={finishDrawing}
           onLayout={event => setSize({ width: Math.max(1, event.nativeEvent.layout.width), height: Math.max(1, event.nativeEvent.layout.height) })}
           {...responder.panHandlers}>
           <Svg pointerEvents="none" width="100%" height="100%" viewBox="0 0 300 300">
-            {game.mode === 0 ? <>
+            {game.mode === 0 && game.guide.fontPath ? <Path d={game.guide.fontPath} fill={colors.primary} fillRule="evenodd" opacity={0.10}/> : null}
+            {game.mode === 0 && game.guide.fontDerived ? <>
+              {game.guide.targets.map((point, index) => {
+                if (game.guide.closedLoop && index === game.guide.targets.length - 1) return null;
+                const start = index === 0, reached = index < game.covered;
+                return <Fragment key={`font-guide-${index}`}>
+                  <Circle cx={point.x} cy={point.y} r={start ? 9 : 5.5} fill={start ? colors.gold : reached ? colors.primary : colors.surface} stroke={start ? colors.gold : colors.primary} strokeWidth={start ? 2 : 1}/>
+                  <SvgText x={point.x} y={point.y + 3} fill={start || reached ? colors.white : colors.primary} fontSize={start ? 10 : 8} fontWeight="700" textAnchor="middle">{arabicNumber(index + 1)}</SvgText>
+                  {start ? <Circle cx={point.x} cy={point.y} r={13} fill="none" stroke={colors.gold} strokeWidth={2}/> : null}
+                </Fragment>;
+              })}
+            </> : null}
+            {game.mode === 0 && !game.guide.fontDerived ? <>
               {game.guide.targets.map((point, index) => <Circle key={`guide-${index}`} cx={point.x} cy={point.y} r={index < game.covered ? 4.5 : 4} fill={index < game.covered ? colors.primary : colors.trace} opacity={0.65}/>)}
               {game.guide.strokes.map((stroke, index) => <SvgText key={`num-${index}`} x={stroke[0].x} y={stroke[0].y - 13} fill={colors.primary} fontSize={17} textAnchor="middle">{arabicNumber(index + 1)}</SvgText>)}
               {game.guide.dots.map((point, index) => <Fragment key={`dot-${index}`}>
@@ -93,8 +106,15 @@ export function Drawing({ initialId }: DrawingProps) {
               ? <Circle key={`path-${index}`} cx={stroke[0].x} cy={stroke[0].y} r={5} fill={colors.primary}/>
               : <Polyline key={`path-${index}`} points={stroke.map(point => `${point.x},${point.y}`).join(' ')} stroke={colors.primary} strokeWidth={8} strokeLinecap="round" strokeLinejoin="round" fill="none"/>)}
           </Svg>
+          {!game.ready && game.fontLoading ? <View pointerEvents="none" style={styles.fontLoading}><ActivityIndicator color={colors.primary}/><ArabicText style={styles.description}>نجهّز نقاط الحرف من الخط المحلي…</ArabicText></View> : null}
         </View>
       </View>
+      {!game.ready && game.fontError ? <Card color={colors.yellow}><ArabicText style={styles.description}>{game.fontError}</ArabicText><Button secondary title="إعادة تجهيز الدليل" onPress={game.retryFont}/></Card> : null}
+      {game.guide.fontDerived && game.ready ? <ArabicText style={styles.description}>{game.guide.closedLoop
+        ? 'ابدأ من ١ داخل الدائرة الذهبية، واتبع الأرقام ثم أغلق الحلقة بالعودة إلى ١.'
+        : game.guide.dots.length > 0
+          ? 'ابدأ من ١ داخل الدائرة الذهبية. اتبع الأرقام، ثم ارفع إصبعك قبل نقطة الحرف الأخيرة.'
+          : 'ابدأ من ١ داخل الدائرة الذهبية، واتبع الأرقام حتى نهاية جسم الحرف. لا توجد نقطة لهذا الحرف.'}</ArabicText> : null}
       {game.done ? <Animated.View style={{ transform: [{ scale: pop }] }}><Stars count={3} size={40}/></Animated.View> : null}
       {game.message ? <Card color={game.done ? colors.yellow : colors.mint}><ArabicText style={styles.description}>{game.message}</ArabicText></Card> : null}
       <View style={styles.controls}>
@@ -119,5 +139,6 @@ const styles = StyleSheet.create({
   canvasCard: { borderWidth: 2, borderColor: colors.mint, borderRadius: radii.card, overflow: 'hidden', backgroundColor: colors.white },
   canvasHeader: { backgroundColor: colors.mint, paddingHorizontal: space.md, paddingVertical: space.xs, flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center' },
   canvas: { width: '100%', aspectRatio: 1, backgroundColor: colors.white }, webCanvas,
+  fontLoading: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', gap: space.sm },
   controls: { flexDirection: 'row-reverse', gap: space.xs }, notice: { fontSize: 11, lineHeight: 23, color: colors.subtle, textAlign: 'center' }, pressed: { opacity: 0.7 },
 });

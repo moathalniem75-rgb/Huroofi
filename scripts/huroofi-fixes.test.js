@@ -7,19 +7,26 @@ const ts = require('typescript');
 const artwork = require('../assets/illustrations/artwork.json');
 const root = path.resolve(__dirname, '..');
 
-// Run: node --test scripts/prepare-assets.test.js scripts/huroofi-fixes.test.js
+// Run: node --test scripts/prepare-assets.test.js scripts/huroofi-fixes.test.js scripts/font-guides.test.js
+// Fail rather than silently test old hand-made or empty font guides.
+require('./generate-font-guides').generateFontGuides(root, { strict: true });
 function loadService(filename) {
   const source = fs.readFileSync(path.join(root, filename), 'utf8');
   const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
   const result = { exports: {} };
-  vm.runInNewContext(js, { exports: result.exports, module: result });
+  const resolveImport = name => {
+    const file = name.startsWith('@/') ? path.join(root, name.slice(2)) : path.resolve(path.dirname(path.join(root, filename)), name);
+    if (file.endsWith('.json')) return JSON.parse(fs.readFileSync(file, 'utf8'));
+    return loadService(path.relative(root, `${file}.ts`));
+  };
+  vm.runInNewContext(js, { exports: result.exports, module: result, require: resolveImport });
   return result.exports;
 }
 
 const letters = loadService('services/letters.ts');
 const drawing = loadService('services/drawing.ts');
 
-test('all 84 exercise words have content-specific offline storybook artwork', () => {
+test('all 84 exercise words have matching single-subject flat-vector artwork', () => {
   const words = letters.letters.flatMap(letter => letter.words);
   assert.equal(words.length, 84);
   for (const word of words) {
@@ -69,7 +76,11 @@ test('corrected letters start on the right; jeem/khaa dots are below/above the h
   assert.equal(haa.dots.length, 0);
   assert.equal(jeem.dots.length, 1);
   assert.equal(khaa.dots.length, 1);
-  assert.ok(jeem.dots[0].y > 150 && jeem.dots[0].y < 230);
+  assert.equal(jeem.fontDerived, true);
+  assert.equal(khaa.fontDerived, true);
+  assert.equal(JSON.stringify(jeem.strokes), JSON.stringify(haa.strokes));
+  assert.equal(JSON.stringify(khaa.strokes), JSON.stringify(haa.strokes));
+  assert.ok(jeem.dots[0].y > jeem.strokes[0][0].y);
   assert.ok(khaa.dots[0].y < Math.min(...khaa.strokes[0].map(point => point.y)));
   const loop = drawing.getGuide(26).strokes[0];
   assert.ok(drawing.distance(loop[0], loop[loop.length - 1]) < 1);
@@ -78,7 +89,7 @@ test('corrected letters start on the right; jeem/khaa dots are below/above the h
 test('faithful traces complete body first and each dot separately in both modes', () => {
   for (const id of [5, 6, 7, 12, 26]) {
     const guide = drawing.getGuide(id);
-    for (const tolerance of [22, 20]) {
+    for (const tolerance of guide.fontDerived ? [26, 24] : [22, 20]) {
       for (const step of guide.steps) {
         let next = 0;
         for (const point of step) next = drawing.advanceDrawingTarget(step, next, point, step.length === 1 ? 13 : tolerance);

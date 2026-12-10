@@ -14,11 +14,11 @@ function createWordData(root) {
  const match = source.match(/const rows = (\[[\s\S]*?\n\]);/);
  if (!match) throw new Error('Letter data not found');
  const rows = vm.runInNewContext(match[1]);
- const data = rows.map((r, i) => ({id: i+1, letter:r[0], name:r[1], words:[0,1,2].map(q => ({text:r[q+2], position:['beginning','middle','end'][q], icon:r[q+5], image:`assets/words/word_${String(i+1).padStart(2,'0')}_${q+1}.svg`}))}));
+ const data = rows.map((r, i) => ({id: i+1, letter:r[0], name:r[1], words:[0,1,2].map(q => ({text:r[q+2], position:['beginning','middle','end'][i === 16 && q === 2 ? 1 : q], icon:r[q+5], image:`assets/words/word_${String(i+1).padStart(2,'0')}_${q+1}.svg`}))}));
  const dir = path.join(root, 'assets/data');
  fs.mkdirSync(dir, {recursive:true});
  fs.writeFileSync(path.join(dir, 'letters.json'), JSON.stringify(data, null, 2));
- // Same source artwork/template as the in-app images; never generic icons.
+ // Same premium flat-vector source/template as the in-app images.
  const artwork = require('../assets/illustrations/artwork.json');
  fs.mkdirSync(path.join(root, 'assets/words'), {recursive:true});
  for (const letter of data) for (const word of letter.words) {

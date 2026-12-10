@@ -1,96 +1,77 @@
 import { useState, useMemo, useRef, useCallback, useEffect } from 'react';
-import { getGuide, distance, advanceDrawingTarget, type Point } from '@/services/drawing';
+import { getGuide, type Point } from '@/services/drawing';
+import { createTraceState, traceSettings, beginTrace, moveTrace, endTrace, coveredTargets } from '@/services/traceRecognition';
+import { useFontDrawingGuides } from './useFontDrawingGuides';
 import { useProgress } from './useProgress';
 import { playAudio, stopAudio } from '@/services/audio';
 
 export function useDrawing(id: number) {
   const { award, setLastLetter } = useProgress();
   const [mode, setMode] = useState(0);
-  const guide = useMemo(() => getGuide(id), [id]);
+  const font = useFontDrawingGuides([5, 6, 7, 26].includes(id));
+  const guide = useMemo(() => font.data?.guides[String(id)] || getGuide(id), [id, font.data]);
+  const trace = useMemo(() => createTraceState(), [id, mode, guide]);
+  const settings = useMemo(() => traceSettings(!!guide.fontDerived, mode), [guide, mode]);
   const [paths, setPaths] = useState<Point[][]>([]);
   const [covered, setCovered] = useState(0);
   const [done, setDone] = useState(false);
   const [message, setMessage] = useState('');
   const current = useRef<Point[]>([]);
-  const stepIndex = useRef(0);
-  const next = useRef(0);
-  const stray = useRef(0);
-  const samples = useRef(0);
-  const previous = useRef<Point | null>(null);
   const lastCheer = useRef(0);
-  const active = useRef(false);
   const awarded = useRef(false);
+  const ready = guide.targets.length > 0;
 
   const reset = useCallback(() => {
+    Object.assign(trace, createTraceState());
     setPaths([]); setCovered(0); setDone(false); setMessage('');
-    current.current = []; stepIndex.current = 0; next.current = 0;
-    stray.current = 0; samples.current = 0; previous.current = null;
-    lastCheer.current = 0; active.current = false; awarded.current = false;
-  }, []);
+    current.current = []; lastCheer.current = 0; awarded.current = false;
+  }, [trace]);
   useEffect(() => {
     reset(); setLastLetter(id);
-    return () => { active.current = false; void stopAudio(); };
-  }, [id, mode, reset, setLastLetter]);
-
-  const consume = useCallback((point: Point) => {
-    const step = guide.steps[stepIndex.current];
-    if (!step) return;
-    samples.current++;
-    if (!step.some(target => distance(target, point) < 35)) stray.current++;
-    next.current = advanceDrawingTarget(step, next.current, point,
-      step.length === 1 ? 13 : mode === 0 ? 22 : 20);
-  }, [guide, mode]);
+    return () => { trace.active = false; void stopAudio(); };
+  }, [id, mode, trace, reset, setLastLetter]);
 
   const move = useCallback((point: Point) => {
-    if (done || !active.current) return;
-    const last = previous.current;
-    if (last) {
-      const count = Math.max(1, Math.ceil(distance(last, point) / 6));
-      for (let index = 1; index <= count; index++) {
-        consume({ x: last.x + (point.x - last.x) * index / count,
-          y: last.y + (point.y - last.y) * index / count });
-      }
-    } else consume(point);
-    previous.current = point;
+    if (done || !ready || !trace.active) return;
+    moveTrace(trace, guide.steps, point, settings);
     current.current.push(point);
     setPaths(old => old.length ? [...old.slice(0, -1), [...current.current]] : [[...current.current]]);
-    const total = guide.steps.slice(0, stepIndex.current).reduce((sum, step) => sum + step.length, 0) + next.current;
+    const total = coveredTargets(trace, guide.steps);
     setCovered(total);
     if (total - lastCheer.current >= 10) {
       lastCheer.current = total; void playAudio('cheer_step.mp3');
     }
-    const step = guide.steps[stepIndex.current];
-    if (step && next.current === step.length && stepIndex.current < guide.steps.length - 1) {
-      setMessage('أحسنت! ارفع إصبعك، ثم اتبع الرقم التالي.');
+    const step = guide.steps[trace.step];
+    if (step && trace.next === step.length && trace.step < guide.steps.length - 1) {
+      setMessage(guide.fontDerived
+        ? 'أحسنت! ارفع إصبعك، ثم المس نقطة الحرف الأخيرة.'
+        : 'أحسنت! ارفع إصبعك، ثم اتبع الرقم التالي.');
     }
-  }, [done, consume, guide]);
+  }, [done, ready, trace, guide, settings]);
 
   const begin = useCallback((point: Point) => {
-    if (done || awarded.current) return;
-    active.current = true; previous.current = null; current.current = [];
+    if (done || !ready || awarded.current) return;
+    beginTrace(trace); current.current = [];
     setPaths(old => [...old, []]); move(point);
-  }, [done, move]);
+  }, [done, ready, trace, move]);
 
   const end = useCallback(() => {
-    if (!active.current) return;
-    active.current = false; previous.current = null;
+    if (!trace.active) return;
+    endTrace(trace, guide.steps);
     if (done || awarded.current) return;
-    const step = guide.steps[stepIndex.current];
-    if (step && next.current >= step.length) {
-      stepIndex.current++; next.current = 0;
-    }
-    if (stepIndex.current >= guide.steps.length && samples.current > 12 && stray.current / Math.max(1, samples.current) < 0.45) {
+    if (trace.done) {
       awarded.current = true; setDone(true);
       setMessage('أحسنت! رسمت الجسم ثم النقاط. جمعت ثلاث نجوم!');
       award('drawing', id, 3); void playAudio('cheer_success.mp3');
-    } else if (stray.current / Math.max(1, samples.current) >= 0.45) {
+    } else if (trace.stray / Math.max(1, trace.samples) >= 0.45) {
       setMessage('لنحاول مجددًا، ابقَ قريبًا من مسار الحرف.');
     } else {
-      const upcoming = guide.steps[stepIndex.current];
+      const upcoming = guide.steps[trace.step];
       setMessage(upcoming?.length === 1
         ? 'أحسنت! الآن المس نقطة الحرف، ثم ارفع إصبعك.'
         : 'أحسنت المحاولة! أكمل المسار من آخر نقطة وصلت إليها.');
     }
-  }, [done, guide, award, id]);
-  return { mode, setMode, guide, paths, covered, done, message, reset, begin, move, end };
+  }, [done, trace, guide, award, id]);
+  return { mode, setMode, guide, paths, covered, done, message, reset, begin, move, end, ready,
+    fontChecks: font.data?.checks || [], fontLoading: font.loading, fontError: font.error, retryFont: font.retry };
 }

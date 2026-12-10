@@ -9,6 +9,10 @@ try {
 }
 
 const { prepareAssets } = require('./scripts/prepare-assets');
+const { generateFontGuides } = require('./scripts/generate-font-guides');
+// Local build-time extraction from the same bundled font as the UI.
+// Writes constants/fontDrawingGuides.json only; never reads/writes audio.
+generateFontGuides(__dirname);
 prepareAssets(__dirname);
 
 module.exports = ({ config }) => ({

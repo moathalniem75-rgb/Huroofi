@@ -1,10 +1,11 @@
 export interface Word { text: string; position: number; icon: string; imageSlot: string }
 export interface Letter { id: number; letter: string; name: string; words: Word[] }
+// Three concrete, illustratable words per letter. Keep the position activity.
 const rows = [
  ['أ','الألف','أَرْنَبٌ','فَأْرٌ','عَصَا','rabbit','mouse','magic-staff'],
  ['ب','الباء','بَطَّةٌ','حَبْلٌ','كِتَابٌ','duck','lasso','book-open-variant'],
  ['ت','التاء','تُفَّاحٌ','مِفْتَاحٌ','بِنْتٌ','food-apple','key-variant','human-child'],
- ['ث','الثاء','ثَعْلَبٌ','اِثْنَانِ','حَرْثٌ','dog','numeric-2-circle','sprout'],
+ ['ث','الثاء','ثَعْلَبٌ','مِثْقَابٌ','مِحْرَاثٌ','dog','tools','tractor-variant'],
  ['ج','الجيم','جَمَلٌ','نَجْمَةٌ','تَاجٌ','horse','star','crown'],
  ['ح','الحاء','حُوتٌ','سَحَابٌ','مِلْحٌ','fish','cloud','shaker-outline'],
  ['خ','الخاء','خَرُوفٌ','نَخْلَةٌ','بِطِّيخٌ','sheep','palm-tree','fruit-watermelon'],
@@ -17,7 +18,7 @@ const rows = [
  ['ص','الصاد','صَقْرٌ','بَصَلٌ','قَفَصٌ','bird','food-variant','bird'],
  ['ض','الضاد','ضِفْدَعٌ','خُضَارٌ','بَيْضٌ','frog','carrot','egg'],
  ['ط','الطاء','طَائِرٌ','قِطَارٌ','بِسَاطٌ','bird','train','rug'],
- ['ظ','الظاء','ظَرْفٌ','مِظَلَّةٌ','حَظٌّ','email','umbrella','clover'],
+ ['ظ','الظاء','ظَرْفٌ','مِظَلَّةٌ','مِحْفَظَةٌ','email','umbrella','wallet-outline'],
  ['ع','العين','عِنَبٌ','مِلْعَقَةٌ','ضَبُعٌ','fruit-grapes','silverware-spoon','dog'],
  ['غ','الغين','غَزَالٌ','بَبَّغَاءٌ','صَمْغٌ','deer','bird','bottle-tonic'],
  ['ف','الفاء','فِيلٌ','سَفِينَةٌ','خَرُوفٌ','elephant','sail-boat','sheep'],
@@ -30,7 +31,17 @@ const rows = [
  ['و','الواو','وَرْدَةٌ','مَوْزٌ','دَلْوٌ','flower','fruit-banana','pail'],
  ['ي','الياء','يَدٌ','سَيَّارَةٌ','كُرْسِيٌّ','hand-back-right','car','chair-school'],
 ];
-export const letters: Letter[] = rows.map((r, i) => ({ id: i + 1, letter: r[0], name: r[1], words: [0,1,2].map(q => ({ text: r[q+2], position: q, icon: r[q+5], imageSlot: `word_${String(i+1).padStart(2,'0')}_${q+1}.svg` })) }));
+export const letters: Letter[] = rows.map((row, index) => ({
+ id: index + 1, letter: row[0], name: row[1],
+ words: [0, 1, 2].map(question => ({
+  text: row[question + 2],
+  // No familiar concrete noun ends in ظ; wallet contains ظ in the middle.
+  // Show and grade its actual position rather than labelling it as final.
+  position: index === 16 && question === 2 ? 1 : question,
+  icon: row[question + 5],
+  imageSlot: `word_${String(index + 1).padStart(2, '0')}_${question + 1}.svg`,
+ })),
+}));
 export function arabicNumber(n: number): string { return String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[Number(d)]); }
 export function maddText(letter: Letter, ending: number): string {
  if (letter.id === 1) return ['آ','أُو','إِي'][ending];

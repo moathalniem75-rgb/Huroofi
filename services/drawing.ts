@@ -1,5 +1,10 @@
+import generatedFontGuides from '@/constants/fontDrawingGuides.json';
+export { advanceDrawingTarget } from './traceRecognition';
 export interface Point {x:number;y:number}
-export interface Guide { strokes: Point[][]; dots: Point[]; steps: Point[][]; targets: Point[] }
+export interface Guide { strokes: Point[][]; dots: Point[]; steps: Point[][]; targets: Point[]; fontPath?: string; fontDerived?: boolean; closedLoop?: boolean; spacing?: number; fontFamily?: string }
+interface FontGuideArtifact { font: string; sourceHash: string; guides: Record<string, Guide>; checks: { id: number; exactTrace: boolean; childJitterTrace: boolean; bothModes: boolean }[]; error?: string }
+const fontGuideData: FontGuideArtifact = generatedFontGuides;
+export function fontGuideStatus() { return { checks: fontGuideData.checks, error: fontGuideData.error }; }
 function points(values:number[][]):Point[]{return values.map(([x,y])=>({x,y}));}
 function sample(stroke:Point[]){const out:Point[]=[];for(let i=0;i<stroke.length-1;i++){const a=stroke[i],b=stroke[i+1];const n=Math.max(1,Math.ceil(Math.hypot(a.x-b.x,a.y-b.y)/14));for(let j=0;j<n;j++)out.push({x:a.x+(b.x-a.x)*j/n,y:a.y+(b.y-a.y)*j/n});}out.push(stroke[stroke.length-1]);return out;}
 const bowl=points([[245,165],[235,188],[211,204],[178,212],[132,213],[90,206],[65,190],[57,168]]);
@@ -20,13 +25,6 @@ function curve(start: number[], segments: number[][]): Point[] {
  }
  return out;
 }
-const jim = curve([228, 103], [
- [209, 87, 181, 85, 151, 98],
- [169, 110, 198, 116, 217, 122],
- [188, 138, 148, 143, 117, 161],
- [87, 178, 81, 205, 100, 224],
- [125, 247, 181, 249, 215, 222],
-]);
 const sin = curve([248, 126], [
  [245, 167, 219, 169, 216, 126],
  [213, 166, 187, 168, 184, 126],
@@ -36,24 +34,19 @@ const sin = curve([248, 126], [
 ]);
 // Preserve the unrequested sheen guide unchanged.
 const shin=points([[250,132],[239,156],[222,155],[213,135],[199,157],[181,156],[173,135],[164,171],[144,198],[115,213],[85,209],[66,190],[59,165]]);
-// Isolated ه: a closed loop, with no incorrect diagonal through its centre.
-const haa = curve([214, 145], [
- [210, 118, 191, 105, 170, 112],
- [145, 121, 139, 147, 147, 168],
- [157, 192, 189, 198, 208, 178],
- [218, 168, 218, 155, 214, 145],
-]);
 const sad=points([[248,148],[243,123],[216,115],[192,127],[175,154],[205,160],[245,151],[173,156],[156,189],[126,208],[95,211],[69,194],[60,164]]);
 const ain=points([[211,107],[188,91],[158,97],[149,120],[182,138],[219,133],[173,153],[127,178],[105,208],[118,235],[150,243],[184,240]]);
-export function getGuide(id:number):Guide {let strokes:Point[][]=[];let dots:Point[]=[];
+export function getGuide(id:number):Guide {
+ if ([5, 6, 7, 26].includes(id)) {
+  // Generated from the bundled Cairo Bold outline, never a hand-made fallback.
+  return fontGuideData.guides[String(id)] || { strokes: [], dots: [], steps: [], targets: [], fontDerived: true, fontFamily: 'CairoBold' };
+ }
+ let strokes:Point[][]=[];let dots:Point[]=[];
  switch(id){
  case 1:strokes=[points([[170,65],[171,220]]),points([[172,32],[160,26],[151,35],[167,44],[147,48]])];break;
  case 2:strokes=[bowl];dots=points([[150,244]]);break;
  case 3:strokes=[bowl];dots=points([[138,128],[166,128]]);break;
  case 4:strokes=[bowl];dots=points([[137,128],[166,128],[151,105]]);break;
- case 5:strokes=[jim];dots=points([[156,190]]);break;
- case 6:strokes=[jim];break;
- case 7:strokes=[jim];dots=points([[184,58]]);break;
  case 8:strokes=[points([[190,115],[213,145],[222,175],[203,188],[152,191],[122,183]])];break;
  case 9:strokes=[points([[190,115],[213,145],[222,175],[203,188],[152,191],[122,183]])];dots=points([[190,80]]);break;
  case 10:strokes=[points([[204,130],[212,165],[204,200],[179,224],[148,237],[115,235]])];break;
@@ -72,7 +65,6 @@ export function getGuide(id:number):Guide {let strokes:Point[][]=[];let dots:Poi
  case 23:strokes=[points([[216,64],[219,181],[197,210],[158,223],[116,216],[94,195],[89,169]])];break;
  case 24:strokes=[points([[228,162],[212,140],[190,141],[181,160],[197,178],[218,169],[179,178],[146,191],[144,242]])];break;
  case 25:strokes=[points([[229,134],[238,177],[219,206],[185,221],[139,222],[105,204],[90,177],[91,144]])];dots=points([[165,115]]);break;
- case 26:strokes=[haa];break;
  case 27:strokes=[points([[214,141],[199,124],[178,128],[173,149],[193,164],[213,154],[213,184],[192,216],[160,233],[124,232]])];break;
  case 28:strokes=[points([[218,118],[194,115],[179,131],[183,153],[213,173],[229,191],[215,211],[177,228],[129,229],[92,211],[75,184],[75,155]])];dots=points([[139,261],[168,261]]);break;
  }
@@ -82,10 +74,3 @@ export function getGuide(id:number):Guide {let strokes:Point[][]=[];let dots:Poi
 }
 export function distance(a:Point,b:Point){return Math.hypot(a.x-b.x,a.y-b.y);}
 
-// Pure recognition helper: consume only the expected stroke's ordered targets.
-// Never jump into a new stroke or a letter dot without a finger lift.
-export function advanceDrawingTarget(step: Point[], next: number, point: Point, tolerance: number): number {
- let index = Math.min(step.length, Math.max(0, next));
- while (index < step.length && distance(step[index], point) <= tolerance) index++;
- return index;
-}
