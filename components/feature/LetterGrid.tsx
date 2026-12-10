@@ -19,7 +19,7 @@ export const LetterGrid = memo(function LetterGrid({
   const renderLetter = useCallback<ListRenderItem<Letter>>(({ item, index }) => (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${item.name}${sounds ? '، صوت الفتحة' : `، ${stars[item.id] || 0} نجوم`}`}
+      accessibilityLabel={`${item.name}${sounds ? '، اسمع الحرف' : `، ${stars[item.id] || 0} نجوم`}`}
       accessibilityState={{ selected: selected === item.id, disabled }}
       disabled={disabled}
       onPress={() => onSelect(item)}
@@ -32,7 +32,7 @@ export const LetterGrid = memo(function LetterGrid({
       ]}
     >
       <ArabicText style={styles.letter}>{item.letter}{sounds ? 'َ' : ''}</ArabicText>
-      <ArabicText style={styles.name}>{sounds ? 'صوت الفتحة' : item.name}</ArabicText>
+      {!sounds ? <ArabicText style={styles.name}>{item.name}</ArabicText> : null}
       {sounds
         ? <View style={styles.speaker}><Icon name="volume-high" size={20} /></View>
         : <Stars count={stars[item.id] || 0} size={16} />}
