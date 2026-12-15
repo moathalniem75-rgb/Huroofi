@@ -1,5 +1,5 @@
 import { Audio } from 'expo-av';
-import { letterSounds } from '@/constants/letterSounds';
+import { letterSounds, getLetterSoundPath } from '@/constants/letterSounds';
 import type { Letter } from '@/services/letters';
 
 // Retain the existing intentional development silence for activities whose
@@ -73,7 +73,7 @@ async function releaseCurrentSound(): Promise<boolean> {
 
 function resolveAudio(file: string): { source: number | { uri: string }; file: string } {
   const recording = letterSounds.find(letter => letter.file === file);
-  if (recording) return { source: recording.loadAudio(), file: `assets/audio/${recording.file}` };
+  if (recording) return { source: recording.loadAudio(), file: getLetterSoundPath(recording.file) };
 
   // The existing home shortcut uses a logical letter_XX key, not a file path.
   // Resolve that key to the same uploaded recording rather than an old MP3.
@@ -81,7 +81,7 @@ function resolveAudio(file: string): { source: number | { uri: string }; file: s
   if (letterKey) {
     const letter = letterSounds.find(item => item.id === Number(letterKey[1]));
     if (!letter) throw new Error(`No recording registered for letter ${letterKey[1]}.`);
-    return { source: letter.loadAudio(), file: `assets/audio/${letter.file}` };
+    return { source: letter.loadAudio(), file: getLetterSoundPath(letter.file) };
   }
 
   const placeholder = /^(?:name_(?:0[1-9]|1\d|2[0-8])|madd_(?:0[1-9]|1\d|2[0-8])_[aui]|cheer_(?:success|step))\.mp3$/.test(file);
@@ -128,7 +128,7 @@ export function playAudio(file: string): Promise<boolean> {
   const request = ++generation;
   return enqueue(async () => {
     let createdRecord: ManagedSound | null = null;
-    let label = `assets/audio/${file}`;
+    let label = getLetterSoundPath(file);
     try {
       if (!await releaseCurrentSound()) {
         throw new Error('Previous sound could not be stopped; refusing overlapping playback.');

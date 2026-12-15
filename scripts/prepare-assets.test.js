@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { prepareAssets, prepareLetterSoundAssets } = require('./prepare-assets');
+const recordingPaths = require('../constants/letterSoundPaths.json');
 
 // Run locally with: node --test scripts/prepare-assets.test.js
 function temporaryProject(t) {
@@ -36,6 +37,48 @@ function getManifest(root) {
 function getBundledFiles(root) {
   return [...getManifest(root).matchAll(/require\('\.\.\/assets\/audio\/([^']+)'\)/g)].map(match => match[1]);
 }
+
+function getBundledPaths(root) {
+  return [...getManifest(root).matchAll(/require\('\.\.\/([^']+)'\)/g)].map(match => match[1]);
+}
+
+test('GitHub uploads in assets/ generate all 28 root requires even without assets/audio', t => {
+  const root = temporaryProject(t);
+  for (const relative of Object.values(recordingPaths)) {
+    fs.writeFileSync(path.join(root, relative), Buffer.from([1, 2, 3]));
+  }
+  const before = snapshot(path.join(root, 'assets'));
+  prepareLetterSoundAssets(root);
+  prepareLetterSoundAssets(root);
+  assert.deepEqual(getBundledPaths(root), Object.values(recordingPaths));
+  assert.equal(getManifest(root).includes('../assets/audio/'), false);
+  for (const relative of getBundledPaths(root)) assert.ok(fs.statSync(path.join(root, relative)).size > 0);
+  assert.deepEqual(snapshot(path.join(root, 'assets')), before);
+});
+
+test('verified root uploads replace stale audio-folder imports and take precedence over legacy copies', t => {
+  const root = temporaryProject(t);
+  const audio = path.join(root, 'assets', 'audio');
+  fs.mkdirSync(audio);
+  for (const [logical, relative] of Object.entries(recordingPaths)) {
+    fs.writeFileSync(path.join(root, relative), Buffer.from([1, 2, 3]));
+    fs.writeFileSync(path.join(audio, logical), Buffer.from([4, 5, 6]));
+  }
+  fs.writeFileSync(path.join(root, 'constants', 'letterSoundAssets.ts'),
+    "export const letterSoundAssets = { 'alif.mp4': () => require('../assets/audio/alif.mp4') };\n");
+  const before = snapshot(path.join(root, 'assets'));
+  prepareLetterSoundAssets(root);
+  assert.deepEqual(getBundledPaths(root), Object.values(recordingPaths));
+  assert.deepEqual(snapshot(path.join(root, 'assets')), before);
+});
+
+test('an incomplete root upload does not generate requires for nonexistent recordings', t => {
+  const root = temporaryProject(t);
+  fs.writeFileSync(path.join(root, 'assets', 'alif.mp4'), Buffer.from([1, 2, 3]));
+  prepareLetterSoundAssets(root);
+  assert.deepEqual(getBundledPaths(root), ['assets/alif.mp4']);
+  assert.equal(getManifest(root).includes('../assets/audio/'), false);
+});
 
 test('does not add, remove, rename, or rewrite any audio content on repeated runs', t => {
   const root = temporaryProject(t);

@@ -1,7 +1,11 @@
 import { letterSoundAssets } from './letterSoundAssets';
+import recordingPaths from './letterSoundPaths.json';
 
-// User recordings are read-only. Keep the exact mapping outside assets/audio.
-// The build manifest contains static requires only for files actually present.
+// All user recordings are read-only. Keep logical letter keys stable while
+// resolving the exact filenames uploaded to assets/ in a shared path catalog.
+export function getLetterSoundPath(file: string): string {
+  return (recordingPaths as Readonly<Record<string, string>>)[file] ?? `assets/${file}`;
+}
 export interface LetterSound {
   id: number;
   char: string;
@@ -13,7 +17,7 @@ export interface LetterSound {
 function loadRecording(file: string): number {
   const load = letterSoundAssets[file];
   if (!load) {
-    throw new Error(`Missing or empty recording: assets/audio/${file}. Restore the file and restart Expo or run node scripts/prepare-assets.js.`);
+    throw new Error(`Missing bundled recording loader for ${getLetterSoundPath(file)}. Check the uploaded path and run node scripts/prepare-assets.js before restarting Expo.`);
   }
   return load();
 }

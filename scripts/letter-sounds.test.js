@@ -5,6 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const ts = require('typescript');
 const root = path.resolve(__dirname, '..');
+const recordingPaths = require('../constants/letterSoundPaths.json');
 const expectedFiles = [
  'alif.mp4', 'baa.mp4', 'taa.mp4', 'thaa.mp4', 'jeem.mp4', 'haa.mp4', 'khaa.mp4',
  'dal.mp4', 'thal.mp4', 'raa.mp4', 'zay.mp4', 'seen.mp4', 'sheen.mp4', 'sad.mp4',
@@ -30,12 +31,13 @@ function loadTs(relative, resolveImport, logs = []) {
 function harness(emptyManifest = false) {
  const assetLoads = [], events = [], logs = [];
  const manifest = loadTs('constants/letterSoundAssets.ts', name => {
-  const index = expectedFiles.findIndex(file => name === `../assets/audio/${file}`);
+  const index = expectedFiles.findIndex(file => name === `../${recordingPaths[file]}`);
   assert.ok(index >= 0, `Unexpected bundled recording ${name}`);
   assetLoads.push(name);
   return 1000 + index;
  });
  const mapping = loadTs('constants/letterSounds.ts', name => {
+  if (name === './letterSoundPaths.json') return recordingPaths;
   assert.equal(name, './letterSoundAssets');
   return emptyManifest ? { letterSoundAssets: {} } : manifest;
  });
@@ -67,17 +69,30 @@ test('all 28 literal require paths match the exact recording names and are defer
   assert.equal(letter.id, index + 1);
   assert.equal(letter.loadAudio(), 1000 + index);
  }
- assert.deepEqual(assetLoads, expectedFiles.map(file => `../assets/audio/${file}`));
+ assert.deepEqual(assetLoads, expectedFiles.map(file => `../${recordingPaths[file]}`));
 });
 
-test('every supplied recording exists with its exact case-sensitive filename', () => {
- const directory = path.join(root, 'assets', 'audio');
- const names = new Set(fs.readdirSync(directory));
+test('every supplied root recording exists with its exact case-sensitive filename', () => {
+ const names = new Set(fs.readdirSync(path.join(root, 'assets')));
  for (const filename of expectedFiles) {
-  assert.ok(names.has(filename), `Missing exact filename: assets/audio/${filename}`);
-  const info = fs.statSync(path.join(directory, filename));
-  assert.ok(info.isFile() && info.size > 0, `Empty recording: assets/audio/${filename}`);
+  const relative = recordingPaths[filename];
+  assert.ok(relative, `Missing path catalog entry: ${filename}`);
+  assert.ok(names.has(path.basename(relative)), `Missing exact filename: ${relative}`);
+  const info = fs.statSync(path.join(root, relative));
+  assert.ok(info.isFile() && info.size > 0, `Empty recording: ${relative}`);
  }
+});
+
+test('uploaded spelling aliases keep the correct letter and do not mix similar recordings', () => {
+ const { mapping } = harness();
+ const expected = { 3: 'assets/taa.mp4', 4: 'assets/thaa.mp4', 6: 'assets/haa.mp4',
+  14: 'assets/saad.mp4', 15: 'assets/daad.mp4', 16: 'assets/tha.mp4',
+  17: 'assets/zah.mp4', 18: 'assets/ain.mp4', 19: 'assets/ghain.mp4', 26: 'assets/heh.mp4' };
+ for (const [id, relative] of Object.entries(expected)) {
+  const letter = mapping.letterSounds.find(item => item.id === Number(id));
+  assert.equal(mapping.getLetterSoundPath(letter.file), relative);
+ }
+ assert.equal(new Set(Object.values(recordingPaths)).size, 28);
 });
 
 test('Letter Sounds uses expo-av and local modules for all 28 letters, without importing font code', async () => {
@@ -92,7 +107,7 @@ test('the old empty manifest reproduces the reported playback failure before exp
  const { service, events, logs } = harness(true);
  assert.equal(await service.playLetterSound(1), false);
  assert.deepEqual(events, []);
- assert.ok(logs.some(args => args.some(value => String(value).includes('Missing or empty recording: assets/audio/alif.mp4'))));
+ assert.ok(logs.some(args => args.some(value => String(value).includes('Missing bundled recording loader for assets/alif.mp4'))));
 });
 
 test('playing another letter stops and unloads the previous sound before loading the new one', async () => {
