@@ -3,6 +3,7 @@ import { View, StyleSheet, FlatList, Pressable, PanResponder, Animated, Platform
 import Svg, { Circle, Path, Polyline, Text as SvgText } from 'react-native-svg';
 import { Screen, Card, ArabicText, Button, Icon, Stars } from '@/components/ui/Kit';
 import { useDrawing } from '@/hooks/useDrawing';
+import { DrawingCelebration } from './DrawingCelebration';
 import { useDrawingLock } from '@/hooks/useDrawingLock';
 import { useProgress } from '@/hooks/useProgress';
 import { letters, arabicNumber } from '@/services/letters';
@@ -56,6 +57,7 @@ export function Drawing({ initialId }: DrawingProps) {
   }, [game.done, pop]);
 
   return (
+    <View style={styles.root}>
     <Screen title="لعبة رسم الحروف" subtitle="٢٨ حرفًا · نتعلّم خطوة بخطوة" scrollEnabled={!lock.locked} navigationLocked={lock.locked}>
       <Card color={colors.mint}>
         <View style={styles.heading}>
@@ -123,10 +125,13 @@ export function Drawing({ initialId }: DrawingProps) {
       </View>
       <ArabicText style={styles.notice}>ابدأ من اليمين واتبع الأرقام. رسومك لا تُحفظ في ملفات أو الصور.</ArabicText>
     </Screen>
+    <DrawingCelebration completed={game.done}/>
+    </View>
   );
 }
 const webCanvas = Platform.OS === 'web' ? { touchAction: 'none', userSelect: 'none', overscrollBehavior: 'none' } as unknown as ViewStyle : {};
 const styles = StyleSheet.create({
+  root: { flex: 1 },
   heading: { flexDirection: 'row-reverse', alignItems: 'center', gap: space.sm },
   badge: { height: 68, width: 60, backgroundColor: colors.surface, borderRadius: radii.small, alignItems: 'center', justifyContent: 'center' },
   flex: { flex: 1 }, title: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 35 },

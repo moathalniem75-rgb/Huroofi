@@ -25,6 +25,44 @@ function curve(start: number[], segments: number[][]): Point[] {
  }
  return out;
 }
+// Handwriting guides for ONLY ج / ح / خ / ه. These use the same
+// 300-unit canvas and 14-unit sampling as the existing working letters.
+// The shared head starts on the right, then descends left into an open bowl.
+const jimBody = curve([225, 91], [
+ [207, 78, 183, 72, 167, 83],
+ [182, 88, 205, 98, 223, 105],
+ [198, 117, 119, 147, 91, 183],
+ [71, 210, 88, 242, 128, 249],
+ [165, 258, 207, 244, 233, 223],
+]);
+// Isolated ه: start upper-right, travel left over the top, around the
+// left/bottom/right of the closed loop, and return to the same start.
+const hehLoop = curve([205, 108], [
+ [183, 83, 143, 77, 118, 98],
+ [88, 120, 87, 158, 111, 181],
+ [133, 201, 175, 200, 199, 176],
+ [222, 154, 223, 124, 205, 108],
+]);
+function handwritingTargets(stroke: Point[]): Point[] {
+ const lengths = [0];
+ for (let index = 1; index < stroke.length; index++) {
+  lengths.push(lengths[index - 1] + distance(stroke[index - 1], stroke[index]));
+ }
+ const total = lengths[lengths.length - 1];
+ const count = Math.max(1, Math.ceil(total / 14));
+ const targets: Point[] = [];
+ let segment = 1;
+ for (let index = 0; index <= count; index++) {
+  const at = total * index / count;
+  while (segment < stroke.length - 1 && lengths[segment] < at) segment++;
+  const a = stroke[segment - 1], b = stroke[segment];
+  const fraction = (at - lengths[segment - 1]) / Math.max(0.000001, lengths[segment] - lengths[segment - 1]);
+  targets.push({ x: a.x + (b.x - a.x) * fraction, y: a.y + (b.y - a.y) * fraction });
+ }
+ targets[0] = { ...stroke[0] };
+ targets[targets.length - 1] = { ...stroke[stroke.length - 1] };
+ return targets;
+}
 const sin = curve([248, 126], [
  [245, 167, 219, 169, 216, 126],
  [213, 166, 187, 168, 184, 126],
@@ -38,8 +76,12 @@ const sad=points([[248,148],[243,123],[216,115],[192,127],[175,154],[205,160],[2
 const ain=points([[211,107],[188,91],[158,97],[149,120],[182,138],[219,133],[173,153],[127,178],[105,208],[118,235],[150,243],[184,240]]);
 export function getGuide(id:number):Guide {
  if ([5, 6, 7, 26].includes(id)) {
-  // Generated from the bundled Cairo Bold outline, never a hand-made fallback.
-  return fontGuideData.guides[String(id)] || { strokes: [], dots: [], steps: [], targets: [], fontDerived: true, fontFamily: 'CairoBold' };
+  const strokes = [handwritingTargets(id === 26 ? hehLoop : jimBody)];
+  // ج has its dot inside/below the bowl's opening; خ has its dot above
+  // the head. ح and ه have none. Each dot is a separate FINAL tap.
+  const dots = id === 5 ? points([[150, 208]]) : id === 7 ? points([[196, 43]]) : [];
+  const steps = [...strokes, ...dots.map(dot => [dot])];
+  return { strokes, dots, steps, targets: steps.flat(), spacing: 14, closedLoop: id === 26 };
  }
  let strokes:Point[][]=[];let dots:Point[]=[];
  switch(id){

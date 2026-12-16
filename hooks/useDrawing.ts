@@ -4,12 +4,17 @@ import { createTraceState, traceSettings, beginTrace, moveTrace, endTrace, cover
 import { useFontDrawingGuides } from './useFontDrawingGuides';
 import { useProgress } from './useProgress';
 import { playAudio, stopAudio } from '@/services/audio';
+import { playDrawingSuccessSound, stopDrawingSuccessSound } from '@/services/drawingSuccessAudio';
 
 export function useDrawing(id: number) {
-  const { award, setLastLetter } = useProgress();
+  const { award, setLastLetter, progress } = useProgress();
   const [mode, setMode] = useState(0);
-  const font = useFontDrawingGuides([5, 6, 7, 26].includes(id));
-  const guide = useMemo(() => font.data?.guides[String(id)] || getGuide(id), [id, font.data]);
+  const localGuide = useMemo(() => getGuide(id), [id]);
+  // The four corrected handwriting guides use the existing working-letter
+  // guide style; do not overwrite them with font-outline skeletons.
+  const font = useFontDrawingGuides(!!localGuide.fontDerived);
+  const guide = useMemo(() => localGuide.fontDerived
+    ? font.data?.guides[String(id)] || localGuide : localGuide, [id, localGuide, font.data]);
   const trace = useMemo(() => createTraceState(), [id, mode, guide]);
   const settings = useMemo(() => traceSettings(!!guide.fontDerived, mode), [guide, mode]);
   const [paths, setPaths] = useState<Point[][]>([]);
@@ -22,14 +27,18 @@ export function useDrawing(id: number) {
   const ready = guide.targets.length > 0;
 
   const reset = useCallback(() => {
+    void stopDrawingSuccessSound();
     Object.assign(trace, createTraceState());
     setPaths([]); setCovered(0); setDone(false); setMessage('');
     current.current = []; lastCheer.current = 0; awarded.current = false;
   }, [trace]);
   useEffect(() => {
     reset(); setLastLetter(id);
-    return () => { trace.active = false; void stopAudio(); };
+    return () => { trace.active = false; void stopAudio(); void stopDrawingSuccessSound(); };
   }, [id, mode, trace, reset, setLastLetter]);
+  useEffect(() => {
+    if (progress.muted) void stopDrawingSuccessSound();
+  }, [progress.muted]);
 
   const move = useCallback((point: Point) => {
     if (done || !ready || !trace.active) return;
@@ -62,7 +71,7 @@ export function useDrawing(id: number) {
     if (trace.done) {
       awarded.current = true; setDone(true);
       setMessage('أحسنت! رسمت الجسم ثم النقاط. جمعت ثلاث نجوم!');
-      award('drawing', id, 3); void playAudio('cheer_success.mp3');
+      award('drawing', id, 3); void playDrawingSuccessSound(progress.muted);
     } else if (trace.stray / Math.max(1, trace.samples) >= 0.45) {
       setMessage('لنحاول مجددًا، ابقَ قريبًا من مسار الحرف.');
     } else {
@@ -71,7 +80,7 @@ export function useDrawing(id: number) {
         ? 'أحسنت! الآن المس نقطة الحرف، ثم ارفع إصبعك.'
         : 'أحسنت المحاولة! أكمل المسار من آخر نقطة وصلت إليها.');
     }
-  }, [done, trace, guide, award, id]);
+  }, [done, trace, guide, award, id, progress.muted]);
   return { mode, setMode, guide, paths, covered, done, message, reset, begin, move, end, ready,
     fontChecks: font.data?.checks || [], fontLoading: font.loading, fontError: font.error, retryFont: font.retry };
 }
