@@ -9,10 +9,9 @@ try {
 }
 
 const { prepareAssets } = require('./scripts/prepare-assets');
-const { generateFontGuides } = require('./scripts/generate-font-guides');
-// Local build-time extraction from the same bundled font as the UI.
-// Writes constants/fontDrawingGuides.json only; never reads/writes audio.
-generateFontGuides(__dirname);
+// Drawing now uses the corrected handwriting guides directly, so do not run
+// the obsolete font-skeleton generator (or modify the font-guide artifact).
+// Recording manifests contain only paths verified before Metro bundles them.
 prepareAssets(__dirname);
 
 module.exports = ({ config }) => ({

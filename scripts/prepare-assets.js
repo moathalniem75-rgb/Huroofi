@@ -83,11 +83,37 @@ function prepareLetterSoundAssets(root = path.resolve(__dirname, '..')) {
  }
 }
 
+// Separate, read-only original-recording catalog for Letter Sounds ONLY.
+// Do not fall back to the newer assets/ files or touch either recording set.
+function prepareOriginalLetterSoundAssets(root = path.resolve(__dirname, '..')) {
+ const mappingFile = path.join(root, 'constants', 'letterSounds.ts');
+ const mapping = fs.existsSync(mappingFile) ? fs.readFileSync(mappingFile, 'utf8') : '';
+ const filenames = [...new Set([...mapping.matchAll(/file:\s*'([a-z0-9]+\.mp4)'/g)].map(match => match[1]))];
+ const entries = [];
+ for (const filename of filenames) {
+  const relative = `assets/audio/${filename}`;
+  try {
+   const info = fs.statSync(path.join(root, relative));
+   if (info.isFile() && info.size > 0) {
+    entries.push(`  '${filename}': () => require('../${relative}'),`);
+   }
+  } catch { /* Absent originals must not create unresolved Metro imports. */ }
+ }
+ const output = '// Generated from existing original recordings by scripts/prepare-assets.js.\n'
+  + '// Letter Sounds ONLY: no fallback to the Racing/Exercises assets/ files.\n'
+  + 'export const originalLetterSoundAssets: Readonly<Record<string, (() => number) | undefined>> = {\n'
+  + entries.join('\n') + '\n};\n';
+ const manifest = path.join(root, 'constants', 'originalLetterSoundAssets.ts');
+ fs.mkdirSync(path.dirname(manifest), { recursive: true });
+ if (!fs.existsSync(manifest) || fs.readFileSync(manifest, 'utf8') !== output) fs.writeFileSync(manifest, output);
+}
+
 function prepareAssets(root = path.resolve(__dirname, '..')) {
  createIcon(root);
  createWordData(root);
  prepareLetterSoundAssets(root);
+ prepareOriginalLetterSoundAssets(root);
  // assets/audio, its registry, and audio documentation are never changed.
 }
-module.exports={prepareAssets,prepareLetterSoundAssets};
+module.exports={prepareAssets,prepareLetterSoundAssets,prepareOriginalLetterSoundAssets};
 if(require.main===module) prepareAssets();

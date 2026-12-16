@@ -1,39 +1,11 @@
 import { Audio } from 'expo-av';
 import { letterSounds, getLetterSoundPath } from '@/constants/letterSounds';
+import { originalLetterSoundAssets } from '@/constants/originalLetterSoundAssets';
 import type { Letter } from '@/services/letters';
 
-// Only the Letter Sounds section uses these original, read-only recordings.
+// Only Letter Sounds uses the original, read-only assets/audio recordings.
+// Its verified manifest omits absent files before Metro resolves require().
 // Racing and Exercises retain the newer assets/*.mp4 mapping unchanged.
-const originalLetterSoundAssets: Readonly<Record<string, () => number>> = {
-  'alif.mp4': () => require('../assets/audio/alif.mp4'),
-  'baa.mp4': () => require('../assets/audio/baa.mp4'),
-  'taa.mp4': () => require('../assets/audio/taa.mp4'),
-  'thaa.mp4': () => require('../assets/audio/thaa.mp4'),
-  'jeem.mp4': () => require('../assets/audio/jeem.mp4'),
-  'haa.mp4': () => require('../assets/audio/haa.mp4'),
-  'khaa.mp4': () => require('../assets/audio/khaa.mp4'),
-  'dal.mp4': () => require('../assets/audio/dal.mp4'),
-  'thal.mp4': () => require('../assets/audio/thal.mp4'),
-  'raa.mp4': () => require('../assets/audio/raa.mp4'),
-  'zay.mp4': () => require('../assets/audio/zay.mp4'),
-  'seen.mp4': () => require('../assets/audio/seen.mp4'),
-  'sheen.mp4': () => require('../assets/audio/sheen.mp4'),
-  'sad.mp4': () => require('../assets/audio/sad.mp4'),
-  'dad.mp4': () => require('../assets/audio/dad.mp4'),
-  'taa2.mp4': () => require('../assets/audio/taa2.mp4'),
-  'zaa.mp4': () => require('../assets/audio/zaa.mp4'),
-  'ayn.mp4': () => require('../assets/audio/ayn.mp4'),
-  'ghayn.mp4': () => require('../assets/audio/ghayn.mp4'),
-  'faa.mp4': () => require('../assets/audio/faa.mp4'),
-  'qaf.mp4': () => require('../assets/audio/qaf.mp4'),
-  'kaf.mp4': () => require('../assets/audio/kaf.mp4'),
-  'lam.mp4': () => require('../assets/audio/lam.mp4'),
-  'meem.mp4': () => require('../assets/audio/meem.mp4'),
-  'noon.mp4': () => require('../assets/audio/noon.mp4'),
-  'haa2.mp4': () => require('../assets/audio/haa2.mp4'),
-  'waw.mp4': () => require('../assets/audio/waw.mp4'),
-  'yaa.mp4': () => require('../assets/audio/yaa.mp4'),
-};
 
 // Retain the existing intentional development silence for activities whose
 // separate name/madd/cheer recordings have not been supplied. Letter Sounds
@@ -139,8 +111,14 @@ export async function playLetterSound(id: number): Promise<boolean> {
     await stopAudio();
     return false;
   }
+  const load = originalLetterSoundAssets[letter.file];
+  if (!load) {
+    // Never substitute an activity recording for a missing original file.
+    await stopAudio();
+    return false;
+  }
   return playManagedAudio(letter.file, {
-    load: originalLetterSoundAssets[letter.file],
+    load,
     file: `assets/audio/${letter.file}`,
   });
 }
