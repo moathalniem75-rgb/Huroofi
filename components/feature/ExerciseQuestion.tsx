@@ -3,7 +3,6 @@ import { Image } from 'expo-image';
 import { Screen, Card, ArabicText, Button, Stars, ProgressBar, Icon } from '@/components/ui/Kit';
 import { colors, fonts, space, radii } from '@/constants/theme';
 import { useExercise } from '@/hooks/useExercise';
-import { audioName, playAudio } from '@/services/audio';
 import { arabicNumber } from '@/services/letters';
 
 interface ExerciseQuestionProps { id: number }
@@ -14,7 +13,7 @@ export function ExerciseQuestion({ id }: ExerciseQuestionProps) {
   const image = state.image;
   return (
     <Screen title={`نكتشف حرف ${letter.name}`} subtitle="في البداية؟ في المنتصف؟ في النهاية؟">
-      <Button title={`اسمع اسم حرف ${letter.name}`} secondary icon="volume-high" onPress={() => void playAudio(audioName('name', letter.id))}/>
+      <Button title={`اسمع اسم حرف ${letter.name}`} secondary icon="volume-high" onPress={state.replay}/>
       <Card color={colors.mint}>
         <View style={styles.progressRow}><ArabicText style={styles.small}>{done ? 'اكتمل التمرين' : `السؤال ${arabicNumber(question + 1)} من ٣`}</ArabicText><Stars count={score}/></View>
         <ProgressBar value={done ? 1 : (question + 1) / 3}/>
