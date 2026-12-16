@@ -2,6 +2,39 @@ import { Audio } from 'expo-av';
 import { letterSounds, getLetterSoundPath } from '@/constants/letterSounds';
 import type { Letter } from '@/services/letters';
 
+// Only the Letter Sounds section uses these original, read-only recordings.
+// Racing and Exercises retain the newer assets/*.mp4 mapping unchanged.
+const originalLetterSoundAssets: Readonly<Record<string, () => number>> = {
+  'alif.mp4': () => require('../assets/audio/alif.mp4'),
+  'baa.mp4': () => require('../assets/audio/baa.mp4'),
+  'taa.mp4': () => require('../assets/audio/taa.mp4'),
+  'thaa.mp4': () => require('../assets/audio/thaa.mp4'),
+  'jeem.mp4': () => require('../assets/audio/jeem.mp4'),
+  'haa.mp4': () => require('../assets/audio/haa.mp4'),
+  'khaa.mp4': () => require('../assets/audio/khaa.mp4'),
+  'dal.mp4': () => require('../assets/audio/dal.mp4'),
+  'thal.mp4': () => require('../assets/audio/thal.mp4'),
+  'raa.mp4': () => require('../assets/audio/raa.mp4'),
+  'zay.mp4': () => require('../assets/audio/zay.mp4'),
+  'seen.mp4': () => require('../assets/audio/seen.mp4'),
+  'sheen.mp4': () => require('../assets/audio/sheen.mp4'),
+  'sad.mp4': () => require('../assets/audio/sad.mp4'),
+  'dad.mp4': () => require('../assets/audio/dad.mp4'),
+  'taa2.mp4': () => require('../assets/audio/taa2.mp4'),
+  'zaa.mp4': () => require('../assets/audio/zaa.mp4'),
+  'ayn.mp4': () => require('../assets/audio/ayn.mp4'),
+  'ghayn.mp4': () => require('../assets/audio/ghayn.mp4'),
+  'faa.mp4': () => require('../assets/audio/faa.mp4'),
+  'qaf.mp4': () => require('../assets/audio/qaf.mp4'),
+  'kaf.mp4': () => require('../assets/audio/kaf.mp4'),
+  'lam.mp4': () => require('../assets/audio/lam.mp4'),
+  'meem.mp4': () => require('../assets/audio/meem.mp4'),
+  'noon.mp4': () => require('../assets/audio/noon.mp4'),
+  'haa2.mp4': () => require('../assets/audio/haa2.mp4'),
+  'waw.mp4': () => require('../assets/audio/waw.mp4'),
+  'yaa.mp4': () => require('../assets/audio/yaa.mp4'),
+};
+
 // Retain the existing intentional development silence for activities whose
 // separate name/madd/cheer recordings have not been supplied. Letter Sounds
 // never falls back to silence: it always loads the exact uploaded MP4.
@@ -106,7 +139,10 @@ export async function playLetterSound(id: number): Promise<boolean> {
     await stopAudio();
     return false;
   }
-  return playAudio(letter.file);
+  return playManagedAudio(letter.file, {
+    load: originalLetterSoundAssets[letter.file],
+    file: `assets/audio/${letter.file}`,
+  });
 }
 
 export function setAudioMuted(value: boolean): void {
@@ -125,16 +161,26 @@ export function stopAudio(): Promise<void> {
 }
 
 export function playAudio(file: string): Promise<boolean> {
+  return playManagedAudio(file);
+}
+
+// Share the existing player lifecycle without redirecting other callers.
+function playManagedAudio(
+  file: string,
+  recording?: { load: () => number; file: string },
+): Promise<boolean> {
   const request = ++generation;
   return enqueue(async () => {
     let createdRecord: ManagedSound | null = null;
-    let label = getLetterSoundPath(file);
+    let label = recording?.file ?? getLetterSoundPath(file);
     try {
       if (!await releaseCurrentSound()) {
         throw new Error('Previous sound could not be stopped; refusing overlapping playback.');
       }
       if (request !== generation || muted) return false;
-      const resolved = resolveAudio(file);
+      const resolved = recording
+        ? { source: recording.load(), file: recording.file }
+        : resolveAudio(file);
       label = resolved.file;
       const created = await Audio.Sound.createAsync(resolved.source, { shouldPlay: false });
       createdRecord = { player: created.sound, file: label, disposing: false };
