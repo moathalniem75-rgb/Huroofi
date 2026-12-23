@@ -1,8 +1,9 @@
 import { Audio } from 'expo-av';
+import { drawingSuccessSoundAsset } from '@/constants/drawingSuccessSoundAsset';
 
 // Shared ONLY by Letter Drawing and the existing Letters Race success trigger.
-// Preserve the uploaded filename exactly; playback uses the bundled recording.
-export const SUCCESS_SOUND: number | null = require('../assets/audio/drawing_success..mp4');
+// The verified manifest preserves uploaded filenames and omits missing files.
+export const SUCCESS_SOUND: number | null = drawingSuccessSoundAsset;
 
 let player: Audio.Sound | null = null;
 let generation = 0;
