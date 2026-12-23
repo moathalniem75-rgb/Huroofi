@@ -9,9 +9,11 @@ try {
 }
 
 const { prepareAssets } = require('./scripts/prepare-assets');
+const { prepareMaddSoundAssets } = require('./scripts/prepare-madd-assets');
 // Drawing now uses the corrected handwriting guides directly, so do not run
 // the obsolete font-skeleton generator (or modify the font-guide artifact).
 // Recording manifests contain only paths verified before Metro bundles them.
+prepareMaddSoundAssets(__dirname);
 prepareAssets(__dirname);
 
 module.exports = ({ config }) => ({

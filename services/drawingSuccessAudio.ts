@@ -1,11 +1,8 @@
 import { Audio } from 'expo-av';
 
-// DRAWING SUCCESS SOUND — the single configuration point.
-// First add assets/drawing-success.mp3, then replace null below with:
-// require('../assets/drawing-success.mp3')
-// Leave this as null while the file is absent (no missing-file Metro import).
-// This optional recording belongs ONLY to the Letter Drawing game.
-export const SUCCESS_SOUND: number | null = null;
+// Shared ONLY by Letter Drawing and the existing Letters Race success trigger.
+// Preserve the uploaded filename exactly; playback uses the bundled recording.
+export const SUCCESS_SOUND: number | null = require('../assets/audio/drawing_success..mp4');
 
 let player: Audio.Sound | null = null;
 let generation = 0;
@@ -17,49 +14,50 @@ function enqueue(operation: () => Promise<void>): Promise<void> {
   return operations;
 }
 
-async function releasePlayer(): Promise<void> {
+async function releasePlayer(): Promise<boolean> {
   const previous = player;
-  player = null;
-  if (!previous) return;
-  previous.setOnPlaybackStatusUpdate(null);
-  try { await previous.stopAsync(); } catch { /* Optional feedback stays silent. */ }
-  try { await previous.unloadAsync(); } catch { /* Optional feedback stays silent. */ }
+  if (!previous) return true;
+  try { previous.setOnPlaybackStatusUpdate(null); } catch { /* Silent skip. */ }
+  let released = false;
+  try { await previous.stopAsync(); released = true; } catch { /* Unload also stops playback. */ }
+  try { await previous.unloadAsync(); released = true; } catch { /* Silent skip. */ }
+  if (released && player === previous) player = null;
+  return released;
 }
 
 export function stopDrawingSuccessSound(): Promise<void> {
   generation += 1;
-  return enqueue(releasePlayer);
+  return enqueue(async () => { await releasePlayer(); });
 }
 
 export function playDrawingSuccessSound(muted: boolean): Promise<void> {
   const source = SUCCESS_SOUND;
-  if (muted || source === null) return Promise.resolve();
   const request = ++generation;
   return enqueue(async () => {
-    await releasePlayer();
     if (request !== generation) return;
+    // Never start another success sound unless the previous one was released.
+    if (!await releasePlayer() || request !== generation || muted || source === null) return;
     let created: Audio.Sound | null = null;
     try {
-      const result = await Audio.Sound.createAsync(source, { shouldPlay: false });
-      created = result.sound;
-      if (request !== generation) {
-        await created.unloadAsync();
+      created = new Audio.Sound();
+      player = created;
+      const loaded = await created.loadAsync(source, { shouldPlay: false, isLooping: false, positionMillis: 0 });
+      if (!loaded.isLoaded || request !== generation) {
+        await releasePlayer();
         return;
       }
       const current = created;
-      player = current;
       current.setOnPlaybackStatusUpdate(status => {
         if (player !== current) return;
         if ((status.isLoaded && status.didJustFinish) || (!status.isLoaded && status.error)) {
           void enqueue(async () => { if (player === current) await releasePlayer(); });
         }
       });
-      await current.playAsync();
-      if (request !== generation && player === current) await releasePlayer();
+      const played = await current.playAsync();
+      if ((!played.isLoaded || request !== generation) && player === current) await releasePlayer();
     } catch {
-      // Unavailable/invalid optional feedback must never interrupt tracing.
+      // Loading/playback failures never interrupt either game or show an error.
       if (created && player === created) await releasePlayer();
-      else if (created) { try { await created.unloadAsync(); } catch { /* Silent skip. */ } }
     }
   });
 }
