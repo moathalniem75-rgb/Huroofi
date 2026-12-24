@@ -79,11 +79,22 @@ export function Drawing({ initialId }: DrawingProps) {
       </View>
       <View style={styles.canvasCard}>
         <View style={styles.canvasHeader}><ArabicText style={styles.description}>حرف {letter.name}</ArabicText><ArabicText style={styles.smallLetter}>{letter.letter}</ArabicText></View>
-        <View accessibilityLabel={`لوحة رسم حرف ${letter.name}، ابدأ من النقطة ١`} style={[styles.canvas, styles.webCanvas]}
+        <View accessibilityLabel={`لوحة رسم حرف ${letter.name}، ${game.guide.referenceTrace ? 'ابدأ من النقطة الوردية واتبع السهم' : 'ابدأ من النقطة ١'}`} style={[styles.canvas, styles.webCanvas]}
           onTouchStart={() => { if (game.ready) lock.start(); }} onTouchCancel={finishDrawing}
           onLayout={event => setSize({ width: Math.max(1, event.nativeEvent.layout.width), height: Math.max(1, event.nativeEvent.layout.height) })}
           {...responder.panHandlers}>
           <Svg pointerEvents="none" width="100%" height="100%" viewBox="0 0 300 300">
+            {game.guide.referenceTrace ? <>
+              {game.mode === 0 ? <>
+                <Path d={game.guide.referenceTrace.bodyPath} fill="none" stroke={colors.black} strokeWidth={4.5} strokeDasharray="5 9" strokeLinecap="round" strokeLinejoin="round"/>
+                {game.guide.referenceTrace.dotPaths.map((path, index) => <Path key={`reference-dot-${index}`} d={path} fill="none" stroke={game.covered > game.guide.strokes[0].length + index ? colors.primary : colors.black} strokeWidth={4.5} strokeDasharray="5 7" strokeLinecap="round" strokeLinejoin="round"/>)}
+                {game.guide.strokes[0].map((point, index) => index < game.covered
+                  ? <Circle key={`reference-reached-${index}`} cx={point.x} cy={point.y} r={3} fill={colors.primary}/>
+                  : null)}
+              </> : null}
+              <Circle cx={game.guide.strokes[0][0].x} cy={game.guide.strokes[0][0].y} r={7} fill={colors.pink}/>
+              <Path d={game.guide.referenceTrace.arrowPath} fill="none" stroke={colors.pink} strokeWidth={5} strokeLinecap="round" strokeLinejoin="round"/>
+            </> : null}
             {game.mode === 0 && game.guide.fontPath ? <Path d={game.guide.fontPath} fill={colors.primary} fillRule="evenodd" opacity={0.10}/> : null}
             {game.mode === 0 && game.guide.fontDerived ? <>
               {game.guide.targets.map((point, index) => {
@@ -96,7 +107,7 @@ export function Drawing({ initialId }: DrawingProps) {
                 </Fragment>;
               })}
             </> : null}
-            {game.mode === 0 && !game.guide.fontDerived ? <>
+            {game.mode === 0 && !game.guide.fontDerived && !game.guide.referenceTrace ? <>
               {game.guide.targets.map((point, index) => <Circle key={`guide-${index}`} cx={point.x} cy={point.y} r={index < game.covered ? 4.5 : 4} fill={index < game.covered ? colors.primary : colors.trace} opacity={0.65}/>)}
               {game.guide.strokes.map((stroke, index) => <SvgText key={`num-${index}`} x={stroke[0].x} y={stroke[0].y - 13} fill={colors.primary} fontSize={17} textAnchor="middle">{arabicNumber(index + 1)}</SvgText>)}
               {game.guide.dots.map((point, index) => <Fragment key={`dot-${index}`}>
@@ -117,13 +128,14 @@ export function Drawing({ initialId }: DrawingProps) {
         : game.guide.dots.length > 0
           ? 'ابدأ من ١ داخل الدائرة الذهبية. اتبع الأرقام، ثم ارفع إصبعك قبل نقطة الحرف الأخيرة.'
           : 'ابدأ من ١ داخل الدائرة الذهبية، واتبع الأرقام حتى نهاية جسم الحرف. لا توجد نقطة لهذا الحرف.'}</ArabicText> : null}
+      {game.guide.referenceTrace && game.ready ? <ArabicText style={styles.description}>ابدأ من النقطة الوردية، واتبع السهم حتى نهاية المسار.{game.guide.dots.length > 0 ? ' ثم ارفع إصبعك والمس النقطة المعيّنة.' : ' لا توجد نقطة لهذا الحرف.'}</ArabicText> : null}
       {game.done ? <Animated.View style={{ transform: [{ scale: pop }] }}><Stars count={3} size={40}/></Animated.View> : null}
       {game.message ? <Card color={game.done ? colors.yellow : colors.mint}><ArabicText style={styles.description}>{game.message}</ArabicText></Card> : null}
       <View style={styles.controls}>
         <View style={styles.flex}><Button title="امسح وحاول مجددًا" secondary icon="eraser" disabled={lock.locked} onPress={game.reset}/></View>
         <View style={styles.flex}><Button title={id === 28 ? 'الحرف الأول' : 'الحرف التالي'} disabled={lock.locked} onPress={() => setId(id === 28 ? 1 : id + 1)}/></View>
       </View>
-      <ArabicText style={styles.notice}>ابدأ من اليمين واتبع الأرقام. رسومك لا تُحفظ في ملفات أو الصور.</ArabicText>
+      <ArabicText style={styles.notice}>{game.guide.referenceTrace ? 'ابدأ من النقطة الوردية واتبع السهم. رسومك لا تُحفظ في ملفات أو الصور.' : 'ابدأ من اليمين واتبع الأرقام. رسومك لا تُحفظ في ملفات أو الصور.'}</ArabicText>
     </Screen>
     <DrawingCelebration completed={game.done}/>
     </View>
