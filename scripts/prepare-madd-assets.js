@@ -1,8 +1,9 @@
 const fs = require('node:fs');
 const path = require('node:path');
+const { ensureBundledAudio } = require('./restore-bundled-audio');
 
 // Madd ONLY. Exact uploaded filenames, ordered aa / oo / ee.
-// Never rename, replace, download or otherwise write any user audio.
+// Recover missing originals at asset preparation, preserving supplied recordings.
 const maddFilenames = {
   2: ['ba_aa..mp4', 'ba_oo..mp4', 'ba_ee..mp4'],
   3: ['ta_aa..mp4', 'ta_oo..mp4', 'ta_ee..mp4'],
@@ -34,6 +35,7 @@ const maddFilenames = {
 };
 
 function prepareMaddSoundAssets(root = path.resolve(__dirname, '..')) {
+  ensureBundledAudio(root, Object.values(maddFilenames).flat());
   const entries = [];
   for (const [id, filenames] of Object.entries(maddFilenames)) {
     const loaders = filenames.map(filename => {

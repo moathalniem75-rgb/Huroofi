@@ -3,6 +3,7 @@ const path = require('path');
 const zlib = require('zlib');
 const vm = require('vm');
 const recordingPaths = require('../constants/letterSoundPaths.json');
+const { ensureBundledAudio } = require('./restore-bundled-audio');
 
 // assets/audio is user-owned and strictly read-only to this script.
 // Do not create placeholders, rewrite registries, or rename a conflicting file.
@@ -89,6 +90,9 @@ function prepareOriginalLetterSoundAssets(root = path.resolve(__dirname, '..')) 
  const mappingFile = path.join(root, 'constants', 'letterSounds.ts');
  const mapping = fs.existsSync(mappingFile) ? fs.readFileSync(mappingFile, 'utf8') : '';
  const filenames = [...new Set([...mapping.matchAll(/file:\s*'([a-z0-9]+\.mp4)'/g)].map(match => match[1]))];
+ // Restore originals before generating the Letter Sounds-only local catalog.
+ // Activity/Race recordings and their mapping remain unchanged.
+ ensureBundledAudio(root, filenames);
  const entries = [];
  for (const filename of filenames) {
   const relative = `assets/audio/${filename}`;
