@@ -31,7 +31,7 @@ export const LetterGrid = memo(function LetterGrid({
         pressed ? styles.pressed : null,
       ]}
     >
-      <ArabicText style={styles.letter}>{item.letter}{sounds ? 'َ' : ''}</ArabicText>
+      <ArabicText style={styles.letter}>{item.letter}</ArabicText>
       {!sounds ? <ArabicText style={styles.name}>{item.name}</ArabicText> : null}
       {sounds
         ? <View style={styles.speaker}><Icon name="volume-high" size={20} /></View>

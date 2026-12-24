@@ -2,5 +2,31 @@
 // Madd ONLY: include existing nonempty files; silently omit missing uploads.
 export type MaddSoundLoader = (() => number) | undefined;
 export const maddSoundAssets: Readonly<Record<number, readonly MaddSoundLoader[] | undefined>> = {
-
+  2: [() => require('../assets/audio/ba_aa..mp4'), () => require('../assets/audio/ba_oo..mp4'), () => require('../assets/audio/ba_ee..mp4')],
+  3: [() => require('../assets/audio/ta_aa..mp4'), () => require('../assets/audio/ta_oo..mp4'), () => require('../assets/audio/ta_ee..mp4')],
+  4: [() => require('../assets/audio/tha_aa..mp4'), () => require('../assets/audio/tha_oo..mp4'), () => require('../assets/audio/tha_ee..mp4')],
+  5: [() => require('../assets/audio/jim_aa..mp4'), () => require('../assets/audio/jim_oo..mp4'), () => require('../assets/audio/jim_ee..mp4')],
+  6: [() => require('../assets/audio/hha_aa..mp4'), () => require('../assets/audio/haa_oo..mp4'), () => require('../assets/audio/haa_ee..mp4')],
+  7: [() => require('../assets/audio/kha_aa..mp4'), () => require('../assets/audio/kha_oo..mp4'), () => require('../assets/audio/kha_ee..mp4')],
+  8: [() => require('../assets/audio/dal_aa..mp4'), () => require('../assets/audio/dal_oo..mp4'), () => require('../assets/audio/dal_ee..mp4')],
+  9: [() => require('../assets/audio/dhal_aa..mp4'), () => require('../assets/audio/dhal_oo..mp4'), () => require('../assets/audio/dhal_ee..mp4')],
+  10: [() => require('../assets/audio/ra_aa..mp4'), () => require('../assets/audio/ra_oo..mp4'), () => require('../assets/audio/ra_ee..mp4')],
+  11: [() => require('../assets/audio/zay_aa..mp4'), () => require('../assets/audio/zay_oo..mp4'), () => require('../assets/audio/zay_ee..mp4')],
+  12: [() => require('../assets/audio/sin_aa..mp4'), () => require('../assets/audio/sin_oo..mp4'), () => require('../assets/audio/sin_ee..mp4')],
+  13: [() => require('../assets/audio/shin_aa..mp4'), () => require('../assets/audio/shin_oo..mp4'), () => require('../assets/audio/shin_ee..mp4')],
+  14: [() => require('../assets/audio/sad_aa..mp4'), () => require('../assets/audio/sad_oo..mp4'), () => require('../assets/audio/sad_ee..mp4')],
+  15: [() => require('../assets/audio/dad_aa..mp4'), () => require('../assets/audio/dad_oo..mp4'), () => require('../assets/audio/dad_ee..mp4')],
+  16: [() => require('../assets/audio/taa_aa..mp4'), () => require('../assets/audio/taa_oo..mp4'), () => require('../assets/audio/taa_ee..mp4')],
+  17: [() => require('../assets/audio/zaa_aa.mp4'), () => require('../assets/audio/zaa_oo..mp4'), () => require('../assets/audio/zaa_ee..mp4')],
+  18: [() => require('../assets/audio/ayn_aa..mp4'), () => require('../assets/audio/ayn_oo..mp4'), () => require('../assets/audio/ayn_ee..mp4')],
+  19: [() => require('../assets/audio/ghayn_aa..mp4'), () => require('../assets/audio/ghayn_oo..mp4'), () => require('../assets/audio/ghayn_ee..mp4')],
+  20: [() => require('../assets/audio/fa_aa..mp4'), () => require('../assets/audio/fa_oo..mp4'), () => require('../assets/audio/fa_ee..mp4')],
+  21: [() => require('../assets/audio/qaf_aa..mp4'), () => require('../assets/audio/qaf_oo..mp4'), () => require('../assets/audio/qaf_ee..mp4')],
+  22: [() => require('../assets/audio/kaf_aa..mp4'), () => require('../assets/audio/kaf_oo..mp4'), () => require('../assets/audio/kaf_ee..mp4')],
+  23: [() => require('../assets/audio/lam_aa..mp4'), () => require('../assets/audio/lam_oo..mp4'), () => require('../assets/audio/lam_ee..mp4')],
+  24: [() => require('../assets/audio/mim_aa..mp4'), () => require('../assets/audio/mim_oo..mp4'), () => require('../assets/audio/mim_ee..mp4')],
+  25: [() => require('../assets/audio/nun_aa..mp4'), () => require('../assets/audio/nun_oo..mp4'), () => require('../assets/audio/nun_ee..mp4')],
+  26: [() => require('../assets/audio/ha_aa..mp4'), () => require('../assets/audio/ha_oo..mp4'), () => require('../assets/audio/ha._ee.mp4')],
+  27: [() => require('../assets/audio/waw_aa..mp4'), () => require('../assets/audio/waw_oo..mp4'), () => require('../assets/audio/waw_ee..mp4')],
+  28: [() => require('../assets/audio/ya_aa..mp4'), () => require('../assets/audio/ya_oo..mp4'), () => require('../assets/audio/ya_ee..mp4')],
 };

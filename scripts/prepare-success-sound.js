@@ -1,7 +1,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
+const { ensureBundledAudio } = require('./restore-bundled-audio');
 
-// Read-only discovery for the sound shared by Drawing and Race ONLY.
+// Recover the existing bundled Drawing success recording without changing triggers.
 // Preserve uploaded filenames, including drawing_success..mp4.
 function prepareSuccessSoundAsset(root = path.resolve(__dirname, '..')) {
   const directory = path.join(root, 'assets', 'audio');
@@ -11,6 +12,22 @@ function prepareSuccessSoundAsset(root = path.resolve(__dirname, '..')) {
       .filter(filename => /^drawing_success\.+(?:mp3|m4a|mp4|wav|aac|ogg|caf|aif|aiff|flac|webm|3gp|amr)$/i.test(filename))
       .sort();
   } catch { /* An unavailable upload must not break the bundle. */ }
+
+  const hasSuccessRecording = filenames.some(filename => {
+    try {
+      const info = fs.statSync(path.join(directory, filename));
+      return info.isFile() && info.size > 0;
+    } catch { return false; }
+  });
+  if (!hasSuccessRecording) {
+    // Exact original upload; no alternate or newly generated success sound.
+    ensureBundledAudio(root, ['drawing_success..mp4']);
+    try {
+      filenames = fs.readdirSync(directory)
+        .filter(filename => /^drawing_success\.+(?:mp3|m4a|mp4|wav|aac|ogg|caf|aif|aiff|flac|webm|3gp|amr)$/i.test(filename))
+        .sort();
+    } catch { /* Keep a build-safe null mapping if recovery is unavailable. */ }
+  }
 
   let source = 'null';
   for (const filename of filenames) {
