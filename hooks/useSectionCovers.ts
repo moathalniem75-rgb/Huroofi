@@ -3,7 +3,7 @@ import { getSectionCover } from '@/services/illustrations';
 
 export function useSectionCovers() {
   return useMemo(() => ({
-    exercises: getSectionCover('exercises'),
+    'missing-letter': getSectionCover('exercises'),
     sounds: getSectionCover('sounds'),
     race: getSectionCover('race'),
     madd: getSectionCover('madd'),

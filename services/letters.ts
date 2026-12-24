@@ -48,7 +48,7 @@ export function maddText(letter: Letter, ending: number): string {
  return letter.letter + ['َا','ُو','ِي'][ending];
 }
 export const sections = [
- { route:'exercises', title:'تمارين الحروف', detail:'٢٨ حرفًا · ٨٤ كلمة', hint:'أين الحرف؟ لنبحث عنه!', icon:'magnify', tone:'primary' },
+ { route:'missing-letter', title:'اختر الحرف الناقص', detail:'٢٨ حرفًا · ٥٦ كلمة مصوّرة', hint:'اختر أول حرف، وأكمل الكلمة!', icon:'magnify', tone:'primary' },
  { route:'sounds', title:'أصوات الحروف', detail:'٢٨ حرفًا · اسمع وردّد', hint:'المس الحرف، واكتشف صوت الفتحة', icon:'ear-hearing', tone:'mint' },
  { route:'race', title:'سباق الحروف', detail:'اسمع الحرف، وانطلق!', hint:'٢٨ محطة تنتظر سيارتك', icon:'car', tone:'blue' },
  { route:'madd', title:'حروف المدّ', detail:'الألف والواو والياء', hint:'نمدّ الصوت ونستمع', icon:'format-letter-spacing', tone:'yellow' },
