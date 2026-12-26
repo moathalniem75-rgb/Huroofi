@@ -1,3 +1,13 @@
 import { Redirect } from 'expo-router';
-export function EntryPage(){return <Redirect href="/(tabs)"/>;}
+import { LoadingSplash } from '@/components/feature/LoadingSplash';
+import { useLaunchSplash } from '@/hooks/useLaunchSplash';
+import { holdNativeSplash } from '@/services/splash';
+
+// Hold only the launch splash; the existing home destination stays unchanged.
+holdNativeSplash();
+
+export function EntryPage() {
+  const { finished, markArtworkReady } = useLaunchSplash();
+  return finished ? <Redirect href="/(tabs)"/> : <LoadingSplash onArtworkReady={markArtworkReady}/>;
+}
 export default EntryPage;

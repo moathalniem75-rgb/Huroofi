@@ -37,7 +37,7 @@
     "plugins": [
       "expo-router",
       ["expo-av", { "microphonePermission": false }],
-      ["expo-splash-screen", { "backgroundColor": "#FAF6EC" }],
+      ["expo-splash-screen", { "backgroundColor": "#67CAFF", "image": "./assets/splash/huroofi-playtime.png", "imageWidth": 280, "resizeMode": "contain" }],
       ["expo-build-properties", { "android": { "minSdkVersion": 24, "compileSdkVersion": 36, "targetSdkVersion": 36 } }],
       "./plugins/withZeroPermissions"
     ],
