@@ -66,12 +66,11 @@ function prepareMaddSoundAssets(root = path.resolve(__dirname, '..')) {
   }
 }
 
-// The three introduction recordings are downloaded at BUILD TIME only.
-// Never add them to the existing syllable map or the runtime network cache.
-const maddIntroFilenames = ['madd_alef..mp4', 'madd_waw..mp4', 'madd_yaa..mp4'];
+// The three introduction cards use ONLY these already-uploaded local recordings.
+// Never download, substitute older recordings, or add them to the syllable map/cache.
+const maddIntroFilenames = ['madd_alef.m4a.mp4', 'madd_waw.m4a.mp4', 'madd_yaa.m4a.mp4'];
 
 function prepareMaddIntroSoundAssets(root = path.resolve(__dirname, '..')) {
-  ensureBundledAudio(root, maddIntroFilenames);
   const missing = [];
   const loaders = maddIntroFilenames.map(filename => {
     try {
@@ -80,7 +79,7 @@ function prepareMaddIntroSoundAssets(root = path.resolve(__dirname, '..')) {
       if (bytes.length >= 16 && bytes.toString('ascii', 4, 8) === 'ftyp') {
         return `() => require('../assets/audio/${filename}')`;
       }
-    } catch { /* Failed downloads must never become unresolved Metro imports. */ }
+    } catch { /* Missing local files must never become unresolved Metro imports. */ }
     missing.push(filename);
     return 'undefined';
   });
@@ -95,7 +94,7 @@ function prepareMaddIntroSoundAssets(root = path.resolve(__dirname, '..')) {
     fs.writeFileSync(manifest, output);
   }
   if (missing.length) {
-    console.warn(`[Madd introduction] Download unavailable or invalid: ${missing.join(', ')}. Upload these exact MP4 files to assets/audio; no substitute or streaming was added.`);
+    console.warn(`[Madd introduction] Local file missing or invalid: ${missing.join(', ')}. No download, older recording fallback, or streaming was added.`);
   }
   return { bundled: maddIntroFilenames.filter(filename => !missing.includes(filename)), missing };
 }
