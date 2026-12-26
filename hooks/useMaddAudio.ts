@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { playMaddSound, stopMaddSound } from '@/services/maddAudio';
+import { playMaddSound, playMaddIntroSound, stopMaddSound } from '@/services/maddAudio';
+import { maddIntroTexts } from '@/constants/maddIntroSoundAssets';
 import { useProgress } from '@/hooks/useProgress';
 
 export function useMaddAudio() {
@@ -26,5 +27,10 @@ export function useMaddAudio() {
     void playMaddSound(id, ending, muted.current);
   }, [ready]);
 
-  return { playSyllable };
+  const playIntro = useCallback((ending: number) => {
+    if (!ready || !focused.current) return;
+    void playMaddIntroSound(ending, muted.current);
+  }, [ready]);
+
+  return { playSyllable, playIntro, introTexts: maddIntroTexts };
 }

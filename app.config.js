@@ -9,11 +9,14 @@ try {
 }
 
 const { prepareAssets } = require('./scripts/prepare-assets');
-const { prepareMaddSoundAssets } = require('./scripts/prepare-madd-assets');
+const { prepareMaddSoundAssets, prepareMaddIntroSoundAssets } = require('./scripts/prepare-madd-assets');
 const { prepareSuccessSoundAsset } = require('./scripts/prepare-success-sound');
 // Drawing now uses the corrected handwriting guides directly, so do not run
 // the obsolete font-skeleton generator (or modify the font-guide artifact).
 // Recording manifests contain only paths verified before Metro bundles them.
+// Fetch ONLY missing Madd introduction MP4s during build preparation, then
+// generate literal requires for verified local files before Metro resolves them.
+prepareMaddIntroSoundAssets(__dirname);
 prepareMaddSoundAssets(__dirname);
 prepareAssets(__dirname);
 prepareSuccessSoundAsset(__dirname);
