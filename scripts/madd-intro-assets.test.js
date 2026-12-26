@@ -26,7 +26,7 @@ function manifest(root) {
 }
 
 test('introduction filenames and Arabic text are exact and ordered', t => {
-  assert.deepEqual(maddIntroFilenames, ['madd_alef..mp4', 'madd_waw..mp4', 'madd_yaa..mp4']);
+  assert.deepEqual(maddIntroFilenames, ['madd_alef.m4a.mp4', 'madd_waw.m4a.mp4', 'madd_yaa.m4a.mp4']);
   const root = project(t);
   maddIntroFilenames.forEach(filename => upload(root, filename));
   const before = maddIntroFilenames.map(filename => fs.readFileSync(path.join(root, 'assets', 'audio', filename)));
@@ -44,12 +44,14 @@ test('introduction filenames and Arabic text are exact and ordered', t => {
 
 test('missing or invalid uploads never leave unresolved Metro requires or shift sound indices', t => {
   const root = project(t);
-  upload(root, 'madd_waw..mp4');
-  fs.writeFileSync(path.join(root, 'assets', 'audio', 'madd_alef..mp4'), '<html>not an audio recording</html>');
+  upload(root, 'madd_waw.m4a.mp4');
+  // Older recordings remain on disk but must never be used by these three cards.
+  ['madd_alef..mp4', 'madd_waw..mp4', 'madd_yaa..mp4'].forEach(filename => upload(root, filename));
+  fs.writeFileSync(path.join(root, 'assets', 'audio', 'madd_alef.m4a.mp4'), '<html>not an audio recording</html>');
   const result = prepareMaddIntroSoundAssets(root);
-  assert.deepEqual(result.missing, ['madd_alef..mp4', 'madd_yaa..mp4']);
-  assert.match(manifest(root), /\[\n  undefined,\n  \(\) => require\('\.\.\/assets\/audio\/madd_waw\.\.mp4'\),\n  undefined,\n\];/);
-  fs.unlinkSync(path.join(root, 'assets', 'audio', 'madd_waw..mp4'));
+  assert.deepEqual(result.missing, ['madd_alef.m4a.mp4', 'madd_yaa.m4a.mp4']);
+  assert.match(manifest(root), /\[\n  undefined,\n  \(\) => require\('\.\.\/assets\/audio\/madd_waw\.m4a\.mp4'\),\n  undefined,\n\];/);
+  fs.unlinkSync(path.join(root, 'assets', 'audio', 'madd_waw.m4a.mp4'));
   prepareMaddIntroSoundAssets(root);
   assert.equal(manifest(root).includes('require('), false);
 });

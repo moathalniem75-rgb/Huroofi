@@ -1,76 +1,44 @@
 # Huroofi Android release guide
 
-## Status and limits
+## Current setup
 
-The app is implemented in React Native + Expo, with no backend, accounts, network requests, ads, analytics, purchases, or speech synthesis. Progress is stored only in AsyncStorage; drawn strokes exist only in React memory. The Cairo fonts are bundled from `@expo-google-fonts/cairo`, not downloaded at runtime. Images are bundled vector pictograms; they are not exact copies of the screenshot artwork. Tracing guides are child-friendly schematic paths and need a teacher's review. The photographed references do not provide original assets or exact measurements, so pixel-perfect equivalence cannot be certified.
+See [HUROOFI_AUDIO_CACHE.md](./HUROOFI_AUDIO_CACHE.md) for the current permission policy, audio cache architecture, privacy implications, regression tests and native acceptance checklist. It supersedes the old zero-permission/no-network release instructions.
 
-Silent audio placeholders, 84 SVG image slots, a PNG icon, and the 28 × 3 word JSON are generated locally by `scripts/prepare-assets.js`. Existing audio and image replacements are preserved. This session cannot execute Gradle, inspect an AAB, or verify native permissions. Treat the release checks below as mandatory, not already passed. Expo Go and the browser development preview require development connectivity and can carry their own permissions; the offline/zero-permission requirement applies to your standalone release app.
+Huroofi keeps its existing name, package `com.shaimaa.huroofi`, version, portrait orientation, bundled fonts/images/audio, games and navigation. Progress uses private AsyncStorage; drawings stay in memory. The app now preloads publisher-owned GitHub recordings into private internal storage using a two-worker queue while the app is active. Bundled recordings remain available offline. There are no accounts, ads, analytics, purchases, recording, external storage access, notification requests or background-media services.
+
+The release manifest must retain **INTERNET, ACCESS_NETWORK_STATE and MODIFY_AUDIO_SETTINGS**. AndroidX may additionally include the own-app signature permission `com.shaimaa.huroofi.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`. Every other permission must be blocked or reviewed; the release build audit fails on any permission outside this allowlist. The historically named `withZeroPermissions` plugin now uses targeted removal rather than removeAll. Keep it last. Android backup remains disabled.
+
+No native build, AAB inspection, real-device test or regression test execution has been performed in this editor. Source configuration is not evidence of final Play compliance; all release checks remain mandatory.
 
 ## Prepare exported source
 
-1. Export the complete source from OnSpace Download. Install Node LTS, a supported JDK (normally 17), Android SDK/build tools for API 36, and Android platform tools.
-2. Install project dependencies. This implementation requires `expo-router`, `expo-font`, `@expo-google-fonts/cairo`, `expo-image`, `expo-av`, `react-native-svg`, `@react-native-async-storage/async-storage`, `@expo/vector-icons`, `expo-build-properties`, `@expo/config-plugins`, and `@mdi/js`. The builder installs detected dependencies; on an exported project use Expo-compatible versions through `npx expo install`, and install the Cairo/MDI data packages with your package manager if missing.
-3. Run `node scripts/prepare-assets.js` and confirm 142 MP3 files in `assets/audio/`, `assets/audio/registry.ts`, `assets/data/letters.json`, 84 files in `assets/words/`, and `assets/images/icon.png`.
-4. Replace all audio recordings using `docs/AUDIO_FILES.md`. The word images in the current UI are bundled SVG pictograms generated from `services/wordImages.ts`; to display custom artwork, create a static image registry and use it in that service. The SVG files/JSON are editable content slots, not a hot-reload content loader.
-5. Confirm `com.shaimaa.huroofi` is your intended permanent application ID before first upload. Increase `android.versionCode` for every update. Confirm Cairo font licensing and include the font license in your distributed sources. MDI icons use Apache-2.0; include its license as well.
-6. Run `npx expo-doctor` and `npx tsc --noEmit`. Fix any reported SDK/version incompatibility. Check Google Play's current target API requirement at https://support.google.com/googleplay/android-developer/answer/11926878 . Configuration requests compile/target 36 and minimum 24; upgrade the Expo SDK/build tooling if required by the current policy rather than assuming an old template meets it.
+1. Export complete source from OnSpace Download. Install Node LTS, JDK/Android SDK versions supported by your existing Expo SDK and build tools for the project's API target.
+2. Install existing dependencies with Expo-compatible versions. No dependency upgrade/removal is part of this update. Confirm `expo-av`, `expo-file-system`, `expo-font`, bundled Cairo fonts and config plugins resolve.
+3. Run the existing asset preparation scripts. They preserve supplied recordings; inspect generated manifests for missing audio, especially the intentionally absent Alif Madd syllables. Do not replace recordings with guessed sounds.
+4. Run `npx expo-doctor`, `npx tsc --noEmit` and the three focused tests described in HUROOFI_AUDIO_CACHE.md. Check the current Play target API requirement rather than assuming source settings alone meet it.
+5. Keep the existing application ID and signing configuration. Before publishing a future update, manage versionCode through the normal release process; this task has not changed it. Confirm font/icon/media licenses.
 
-## Build a signed Android AAB
+## Build and inspect a signed AAB
 
 ```sh
-npx eas-cli login
-npx eas-cli build:configure
 npx eas-cli build --platform android --profile production
 ```
 
-The included `eas.json` selects `app-bundle`. Let EAS securely create/manage your upload keystore, or provide your own through EAS credentials. Do not commit keystores or passwords. EAS build/submission tooling needs internet on the developer machine; the installed application does not. For a local EAS build use `npx eas-cli build --platform android --profile production --local` with the documented Android toolchain installed.
-
-For permission inspection and local device tests:
+The existing `eas.json` uses app-bundle. Use EAS-managed credentials or your existing upload key; do not commit secrets. For local native verification on exported source:
 
 ```sh
 npx expo prebuild --platform android --clean
 cd android
 ./gradlew :app:assembleRelease :app:bundleRelease
+cd ..
 ```
 
-Local Gradle release artifacts must use your upload signing configuration before publishing; a debug-signed bundle is not a production release. The custom config plugin must remain last in the plugin list. A clean prebuild recreates native files; keep manual native changes in config plugins.
+A clean prebuild applies the config plugins, including the release permission audit. Debug-signed artifacts are not production releases. Inspect the merged manifest and final AAB using `scripts/verify-android-permissions.js`, bundletool and apkanalyzer as documented in HUROOFI_AUDIO_CACHE.md. Inspect every AAB module if there is more than base. Review merger reports, release dependency trees and unnecessary services. No full transitive SDK audit has been performed here.
 
-## Verify ZERO permissions on the actual release artifacts
+## Device acceptance
 
-`android.permissions` is empty, `blockedPermissions` blocks common library additions, and `plugins/withZeroPermissions.js` adds manifest-merger `tools:node="removeAll"` directives for all permission element variants. The application disables Android backup so progress is not included in normal app backups. The source manifest contains removal directives; the final MERGED release manifest must contain no uses-permission elements. Never infer compliance from app.json alone.
+Run the full cache/playback checklist in HUROOFI_AUDIO_CACHE.md, including airplane mode with Wi-Fi off after caching, cold launch offline using bundled recordings, interrupted downloads, 404, corruption, low disk space, rapid taps, mute, navigation, screen lock and Android API 24/36. Confirm no permission prompt, overlapping/late playback, SecurityException or Activity crash. Test the unchanged missing-letter game, race, drawing guides, Madd, flag, parent gate and saved progress on phone/tablet. Review illustrations and tracing with a qualified teacher before distribution.
 
-```sh
-# Set these paths for your build-tools installation and actual artifact.
-$ANDROID_HOME/build-tools/36.0.0/aapt dump permissions android/app/build/outputs/apk/release/app-release.apk
-# Alternative, using Android SDK command-line tools:
-apkanalyzer manifest permissions android/app/build/outputs/apk/release/app-release.apk
-# Inspect the processed/merged RELEASE manifest (path varies by Gradle version):
-find android/app/build/intermediates -iname AndroidManifest.xml -print
-```
+## Play Console
 
-`aapt` may print a package header; it must print NO `uses-permission` records. In the merged/packaged release manifest verify no `uses-permission`, `uses-permission-sdk-23`, or `uses-permission-sdk-m`. Check the final uploaded AAB too:
-
-```sh
-java -jar bundletool.jar dump manifest --bundle=app-release.aab --module=base
-```
-
-Inspect every module if the bundle has more than base. Verify no permission entries, `allowBackup=false`, portrait activities, target API, and minimum API. Generate a universal APK with bundletool (following its signing instructions) and run `aapt dump permissions` again. If any permission remains, STOP release; inspect the manifest merger report and correct the plugin/library configuration. Do not publish a claim of zero permissions until this passes.
-
-## Device acceptance tests
-
-- Install a standalone release APK, enable airplane mode before first launch, force-stop, relaunch, and verify all screens and local recordings work. Disable Wi-Fi as well.
-- Test Android API 24 and a current Android device; check each sound, all 84 exercises, all 28 stations, quiz scoring, tracing, and Arabic layout on a 320px phone and tablet.
-- Complete tasks, force-stop, relaunch, and verify best stars survive. A lower score must not reduce saved stars. Mute during a race: no subsequent stars save, and unmuting does not restore that race's eligibility.
-- Check the parent gate with Arabic and English numerals. Cancel progress deletion and confirm data remains; confirm deletion and verify all categories reset immediately.
-- Ensure drawings never appear in Files/Gallery. Ensure no unexpected permission prompt, outbound child link, network traffic, or crash. Test with no Arabic system TTS voice installed.
-- Review the letter illustrations/paths with a qualified teacher. Replace silent files and remove temporary-recording notices before child distribution.
-
-## Google Play upload
-
-1. Create the app in Play Console using the final package name. Enroll in Play App Signing; retain the upload key securely.
-2. Upload the signed AAB to Internal testing first, resolve warnings, then follow any account-specific closed-testing requirements before production access.
-3. Use children ages 3–5 and 6–8 consistently. Declare no ads. Health declaration: not a health app / not applicable. Data safety: no data collected or shared, only after auditing the actual release and all included libraries.
-4. Complete IARC according to the actual content: no violence, sexual content, gambling, drugs, strong language, user chat/sharing, location sharing, or purchases. Do not guess final ratings; IARC assigns them.
-5. Provide an accessible hosted privacy-policy URL for Google Play (hosting is outside the application and does not add app internet access). Keep the in-app policy behind the parent gate. Use `constants/privacy.ts` as the Arabic text and the English policy in `docs/STORE_LISTING.md`.
-6. Add a 512 × 512 store icon, 1024 × 500 feature graphic, and authentic phone/tablet screenshots from the standalone app. The generated app icon is a starting point, not a complete store asset pack.
-7. Verify Families policy requirements and all listing claims against the final artifact. Submit for review; approval/Teacher Approved status is not guaranteed.
+Upload the signed AAB to Internal testing first. Accurately complete Target Audience, Ads, IARC, Data Safety and privacy-policy fields using the actual release and all SDKs. A public audio host receives connection IP/request metadata; do not declare unconditionally “no data collected/shared” without reviewing GitHub/CDN processing and current Play definitions. Host an accessible privacy policy consistent with `constants/privacy.ts` and `docs/STORE_LISTING.md`. Use authentic screenshots, store icon and feature graphic. Families/Teacher Approved acceptance is determined by Google, not guaranteed by this setup.
