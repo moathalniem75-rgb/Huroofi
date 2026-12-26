@@ -128,11 +128,44 @@ test('both sets call the same Madd play function and require the exact three loc
   const component = fs.readFileSync(path.resolve(__dirname, '../components/feature/Madd.tsx'), 'utf8');
   assert.ok(component.includes('playSyllable(1,index,true)'));
   assert.ok(component.includes('playSyllable(item.id,ending,item.id===1)'));
-  // The separate three-card tab was not opted in or otherwise changed.
-  assert.ok(component.includes('playSyllable(1,ending);'));
+  // The three-card tab and Alef list use the exact same bundled recordings.
+  assert.ok(component.includes('playSyllable(1,ending,true);'));
+  assert.equal(component.includes('playSyllable(1,ending);'), false);
   const assetMap = fs.readFileSync(path.resolve(__dirname, '../constants/maddIntroSoundAssets.ts'), 'utf8');
   assert.deepEqual(Array.from(assetMap.matchAll(/require\('\.\.\/assets\/audio\/([^']+)'\)/g), match => match[1]), maddIntroFilenames);
   await state.api.stopMaddSound();
+});
+
+test('repeated taps restart each requested bundled recording through the existing player', async () => {
+  const state = playback();
+  for (const set of ['three-letter tab', 'Alef list']) {
+    for (const ending of [0, 1, 2]) {
+      await state.api.playMaddSound(1, ending, false, true);
+      await state.api.playMaddSound(1, ending, false, true);
+    }
+  }
+  assert.deepEqual(state.events.filter(event => event[0] === 'play'), [
+    ['play', 101], ['play', 101], ['play', 102], ['play', 102], ['play', 103], ['play', 103],
+    ['play', 101], ['play', 101], ['play', 102], ['play', 102], ['play', 103], ['play', 103],
+  ]);
+  assert.equal(state.cacheCalls(), 0);
+  await state.api.stopMaddSound();
+});
+
+test('fast taps on either requested set preserve latest-tap playback for every ending', async () => {
+  for (const set of ['three-letter tab', 'Alef list']) {
+    for (const ending of [0, 1, 2]) {
+      const state = playback();
+      await Promise.all([
+        state.api.playMaddSound(1, (ending + 1) % 3, false, true),
+        state.api.playMaddSound(1, ending, false, true),
+        state.api.playMaddSound(1, ending, false, true),
+      ]);
+      assert.deepEqual(state.events.filter(event => event[0] === 'play'), [['play', 101 + ending]]);
+      assert.equal(state.cacheCalls(), 0);
+      await state.api.stopMaddSound();
+    }
+  }
 });
 
 test('requested cards report exact load, play and asynchronous decoder errors with filenames', async () => {
