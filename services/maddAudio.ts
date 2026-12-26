@@ -38,54 +38,101 @@ export function stopMaddSound(): Promise<void> {
   return enqueue(async () => { await releasePlayer(); });
 }
 
-export function playMaddSound(id: number, ending: number, muted: boolean): Promise<void> {
-  return playMaddRecording(id, ending, muted);
-}
+export type MaddPlaybackErrorHandler = (filename: string, message: string) => void;
 
-export function playMaddIntroSound(ending: number, muted: boolean): Promise<void> {
-  return playMaddRecording(1, ending, muted, true);
-}
-
-// Both Madd item types share the existing latest-tap queue and player so
-// a new introduction sound cannot overlap an existing syllable recording.
-function playMaddRecording(id: number, ending: number, muted: boolean, intro = false): Promise<void> {
+// All cards call this same function, queue, Sound instance and load/play sequence.
+// Only the six requested cards opt into the existing bundled introduction map.
+// Calls from every other card retain their original source and silent behavior.
+export function playMaddSound(
+  id: number,
+  ending: number,
+  muted: boolean,
+  intro = false,
+  onError?: MaddPlaybackErrorHandler,
+): Promise<void> {
   const request = ++generation;
   return enqueue(async () => {
     if (request !== generation) return;
+    const filename = intro
+      ? ['madd_alef.m4a.mp4', 'madd_waw.m4a.mp4', 'madd_yaa.m4a.mp4'][ending]
+      : maddAudioFilename(id, ending);
+    let reported = false;
+    const reportError = (message: string) => {
+      if (!intro || !filename || reported || request !== generation) return;
+      reported = true;
+      console.error(`[madd] assets/audio/${filename}: ${message}`);
+      try { onError?.(filename, message); } catch { /* Error reporting must not interrupt cleanup. */ }
+    };
     // Stop first even if the newly tapped syllable has no supplied recording.
-    if (!await releasePlayer() || request !== generation || muted) return;
+    const released = await releasePlayer();
+    if (request !== generation || muted) return;
+    if (!released) {
+      reportError('The previous Madd sound could not be stopped or unloaded.');
+      return;
+    }
     const load = intro ? maddIntroSoundAssets[ending] : maddAssets[id]?.[ending];
-    const filename = intro ? null : maddAudioFilename(id, ending);
-    if (intro ? !load : !filename) return; // Keep existing unavailable syllables silent; never substitute sounds.
+    if (!filename) return;
+    if (intro && !load) {
+      reportError('The local require() mapping is unavailable. Check the bundled asset manifest.');
+      return;
+    }
     let created: Audio.Sound | null = null;
     try {
       const runtime = await getAudioPlaybackRuntime();
-      if (!runtime || request !== generation) return;
-      // Introduction items use ONLY their own bundled asset: no cache lookup,
-      // prefetch, remote URI or streaming, even on their very first tap.
+      if (request !== generation) return;
+      if (!runtime) {
+        // The shared runtime suppresses its initialization exception, so do not
+        // invent a native error message when it returns null.
+        reportError('The shared audio runtime could not initialize. No native error message was returned.');
+        return;
+      }
+      // These six cards use their literal local require(), with no cache,
+      // prefetch, remote URI, older recording fallback or separate player.
       const source = intro
         ? (load ? load() : null)
-        : (filename ? await cachedOrBundledAudio(filename, load) : null);
-      if (source === null || request !== generation) return;
+        : await cachedOrBundledAudio(filename, load);
+      if (request !== generation) return;
+      if (source === null) {
+        reportError('The bundled audio loader did not return an asset.');
+        return;
+      }
       created = new runtime.Sound();
       player = created;
       const status = await created.loadAsync(source, { shouldPlay: false });
       if (!status.isLoaded || request !== generation) {
+        if (!status.isLoaded) reportError(status.error || 'loadAsync returned isLoaded=false without an error message.');
         await releasePlayer();
         return;
       }
       const current = created;
       current.setOnPlaybackStatusUpdate(update => {
         if (player !== current) return;
+        if (!update.isLoaded && update.error) reportError(update.error);
         if ((update.isLoaded && update.didJustFinish) || (!update.isLoaded && update.error)) {
           void enqueue(async () => { if (player === current) await releasePlayer(); });
         }
       });
-      await current.playAsync();
+      const playbackStatus = await current.playAsync();
+      if (intro && !playbackStatus.isLoaded) {
+        reportError(playbackStatus.error || 'playAsync returned isLoaded=false without an error message.');
+        if (player === current) await releasePlayer();
+      }
       if (request !== generation && player === current) await releasePlayer();
-    } catch {
-      // Missing, unreadable or invalid Madd media never produces a child-facing error.
+    } catch (error: unknown) {
+      const message = typeof error === 'object' && error !== null && 'message' in error
+        ? String(error.message)
+        : String(error);
+      reportError(message);
       if (created && player === created) await releasePlayer();
     }
   });
+}
+
+// Compatibility alias; this is not a different player or playback path.
+export function playMaddIntroSound(
+  ending: number,
+  muted: boolean,
+  onError?: MaddPlaybackErrorHandler,
+): Promise<void> {
+  return playMaddSound(1, ending, muted, true, onError);
 }
