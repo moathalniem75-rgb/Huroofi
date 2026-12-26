@@ -1,4 +1,7 @@
-import { Audio } from 'expo-av';
+import type { Audio } from 'expo-av';
+import { getAudioPlaybackRuntime } from './audioRuntime';
+import { cachedOrBundledAudio } from './audioCache';
+import { successAudioFilename } from '@/constants/audioCacheCatalog';
 import { drawingSuccessSoundAsset } from '@/constants/drawingSuccessSoundAsset';
 
 // Shared ONLY by Letter Drawing and the existing Letters Race success trigger.
@@ -37,12 +40,16 @@ export function playDrawingSuccessSound(muted: boolean): Promise<void> {
   return enqueue(async () => {
     if (request !== generation) return;
     // Never start another success sound unless the previous one was released.
-    if (!await releasePlayer() || request !== generation || muted || source === null) return;
+    if (!await releasePlayer() || request !== generation || muted) return;
     let created: Audio.Sound | null = null;
     try {
-      created = new Audio.Sound();
+      const runtime = await getAudioPlaybackRuntime();
+      if (!runtime || request !== generation) return;
+      const resolved = await cachedOrBundledAudio(successAudioFilename, source === null ? undefined : () => source);
+      if (resolved === null || request !== generation) return;
+      created = new runtime.Sound();
       player = created;
-      const loaded = await created.loadAsync(source, { shouldPlay: false, isLooping: false, positionMillis: 0 });
+      const loaded = await created.loadAsync(resolved, { shouldPlay: false, isLooping: false, positionMillis: 0 });
       if (!loaded.isLoaded || request !== generation) {
         await releasePlayer();
         return;
