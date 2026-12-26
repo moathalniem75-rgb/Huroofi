@@ -1,7 +1,7 @@
 import generatedFontGuides from '@/constants/fontDrawingGuides.json';
 export { advanceDrawingTarget } from './traceRecognition';
 export interface Point {x:number;y:number}
-export interface Guide { strokes: Point[][]; dots: Point[]; steps: Point[][]; targets: Point[]; fontPath?: string; fontDerived?: boolean; closedLoop?: boolean; spacing?: number; fontFamily?: string }
+export interface Guide { strokes: Point[][]; dots: Point[]; steps: Point[][]; targets: Point[]; fontPath?: string; fontDerived?: boolean; closedLoop?: boolean; spacing?: number; fontFamily?: string; referenceTrace?: { bodyPath: string; arrowPath: string; dotPaths: string[] } }
 interface FontGuideArtifact { font: string; sourceHash: string; guides: Record<string, Guide>; checks: { id: number; exactTrace: boolean; childJitterTrace: boolean; bothModes: boolean }[]; error?: string }
 const fontGuideData: FontGuideArtifact = generatedFontGuides;
 export function fontGuideStatus() { return { checks: fontGuideData.checks, error: fontGuideData.error }; }
@@ -25,16 +25,22 @@ function curve(start: number[], segments: number[][]): Point[] {
  }
  return out;
 }
-// Handwriting guides for ONLY ج / ح / خ / ه. These use the same
-// 300-unit canvas and 14-unit sampling as the existing working letters.
-// The shared head starts on the right, then descends left into an open bowl.
-const jimBody = curve([225, 91], [
- [207, 78, 183, 72, 167, 83],
- [182, 88, 205, 98, 223, 105],
- [198, 117, 119, 147, 91, 183],
- [71, 210, 88, 242, 128, 249],
- [165, 258, 207, 244, 233, 223],
-]);
+// Reference handwriting path for ONLY ج / ح / خ; ه keeps its existing loop.
+const jimStart = [61, 99];
+const jimSegments = [
+ [79, 76, 107, 64, 136, 76],
+ [160, 89, 186, 89, 221, 80],
+ [213, 84, 202, 88, 190, 92],
+ [140, 121, 95, 153, 87, 197],
+ [77, 240, 110, 263, 158, 265],
+ [188, 268, 219, 256, 247, 249],
+];
+const jimBody = curve(jimStart, jimSegments);
+const jimBodyPath = `M ${jimStart.join(' ')} ${jimSegments.map(segment => `C ${segment.join(' ')}`).join(' ')}`;
+const jimArrowPath = 'M 68 88 L 80 76 M 70 78 L 80 76 L 78 86';
+function diamondPath(point: Point): string {
+ return `M ${point.x} ${point.y - 16} L ${point.x + 16} ${point.y} L ${point.x} ${point.y + 16} L ${point.x - 16} ${point.y} Z`;
+}
 // Isolated ه: start upper-right, travel left over the top, around the
 // left/bottom/right of the closed loop, and return to the same start.
 const hehLoop = curve([205, 108], [
@@ -77,11 +83,16 @@ const ain=points([[211,107],[188,91],[158,97],[149,120],[182,138],[219,133],[173
 export function getGuide(id:number):Guide {
  if ([5, 6, 7, 26].includes(id)) {
   const strokes = [handwritingTargets(id === 26 ? hehLoop : jimBody)];
-  // ج has its dot inside/below the bowl's opening; خ has its dot above
-  // the head. ح and ه have none. Each dot is a separate FINAL tap.
-  const dots = id === 5 ? points([[150, 208]]) : id === 7 ? points([[196, 43]]) : [];
+  // ج has a separate diamond inside the curve; خ has one above the head.
+  // ح and ه have no dot. The body must finish before the final diamond tap.
+  const dots = id === 5 ? points([[166, 169]]) : id === 7 ? points([[129, 37]]) : [];
   const steps = [...strokes, ...dots.map(dot => [dot])];
-  return { strokes, dots, steps, targets: steps.flat(), spacing: 14, closedLoop: id === 26 };
+  return {
+   strokes, dots, steps, targets: steps.flat(), spacing: 14, closedLoop: id === 26,
+   ...(id === 26 ? {} : { referenceTrace: {
+    bodyPath: jimBodyPath, arrowPath: jimArrowPath, dotPaths: dots.map(diamondPath),
+   } }),
+  };
  }
  let strokes:Point[][]=[];let dots:Point[]=[];
  switch(id){

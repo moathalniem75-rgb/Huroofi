@@ -1,4 +1,6 @@
-import { Audio } from 'expo-av';
+import type { Audio } from 'expo-av';
+import { getAudioPlaybackRuntime } from './audioRuntime';
+import { cachedOrBundledAudio } from './audioCache';
 import { letterSounds, getLetterSoundPath } from '@/constants/letterSounds';
 import { originalLetterSoundAssets } from '@/constants/originalLetterSoundAssets';
 import type { Letter } from '@/services/letters';
@@ -112,14 +114,10 @@ export async function playLetterSound(id: number): Promise<boolean> {
     return false;
   }
   const load = originalLetterSoundAssets[letter.file];
-  if (!load) {
-    // Never substitute an activity recording for a missing original file.
-    await stopAudio();
-    return false;
-  }
   return playManagedAudio(letter.file, {
     load,
     file: `assets/audio/${letter.file}`,
+    cacheFile: letter.file,
   });
 }
 
@@ -135,7 +133,7 @@ export function stopAudio(): Promise<void> {
     if (!await releaseCurrentSound()) {
       console.error('[audio] Could not release the active recording.');
     }
-  });
+  }).catch(() => undefined);
 }
 
 export function playAudio(file: string): Promise<boolean> {
@@ -145,7 +143,7 @@ export function playAudio(file: string): Promise<boolean> {
 // Share the existing player lifecycle without redirecting other callers.
 function playManagedAudio(
   file: string,
-  recording?: { load: () => number; file: string },
+  recording?: { load?: () => number; file: string; cacheFile: string },
 ): Promise<boolean> {
   const request = ++generation;
   return enqueue(async () => {
@@ -156,11 +154,16 @@ function playManagedAudio(
         throw new Error('Previous sound could not be stopped; refusing overlapping playback.');
       }
       if (request !== generation || muted) return false;
+      const runtime = await getAudioPlaybackRuntime();
+      if (!runtime || request !== generation || muted) return false;
+      const source = recording ? await cachedOrBundledAudio(recording.cacheFile, recording.load) : null;
+      if (recording && source === null) return false;
       const resolved = recording
-        ? { source: recording.load(), file: recording.file }
+        ? { source: source!, file: recording.file }
         : resolveAudio(file);
       label = resolved.file;
-      const created = await Audio.Sound.createAsync(resolved.source, { shouldPlay: false });
+      if (request !== generation || muted) return false;
+      const created = await runtime.Sound.createAsync(resolved.source, { shouldPlay: false });
       createdRecord = { player: created.sound, file: label, disposing: false };
       if (request !== generation || muted) {
         await disposeSound(createdRecord);
@@ -174,13 +177,13 @@ function playManagedAudio(
           if (status.error) {
             console.error(`[audio] Playback failed for ${record.file}: ${status.error}`);
             if (activeSound === record) activeSound = null;
-            void enqueue(() => disposeSound(record));
+            void enqueue(() => disposeSound(record)).catch(() => undefined);
           }
           return;
         }
         if (status.didJustFinish) {
           if (activeSound === record) activeSound = null;
-          void enqueue(() => disposeSound(record));
+          void enqueue(() => disposeSound(record)).catch(() => undefined);
         }
       });
       const status = await record.player.playAsync();
@@ -194,7 +197,7 @@ function playManagedAudio(
       }
       return false;
     }
-  });
+  }).catch(() => false);
 }
 
 export function audioName(type: 'letter' | 'name', id: number): string {

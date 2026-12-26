@@ -18,8 +18,18 @@ prepareMaddSoundAssets(__dirname);
 prepareAssets(__dirname);
 prepareSuccessSoundAsset(__dirname);
 
+const permissionPolicy = require('./constants/androidPermissionPolicy.json');
+
 module.exports = ({ config }) => ({
   ...config,
+  android: {
+    ...config.android,
+    permissions: permissionPolicy.allowed,
+    blockedPermissions: [...new Set([
+      ...(config.android?.blockedPermissions || []).filter(name => !permissionPolicy.allowed.includes(name)),
+      ...permissionPolicy.blocked,
+    ])],
+  },
   // Restore the native build plugin automatically once installation completes.
   plugins: (config.plugins || []).filter(plugin => {
     const name = Array.isArray(plugin) ? plugin[0] : plugin;

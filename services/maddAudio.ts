@@ -1,4 +1,7 @@
-import { Audio } from 'expo-av';
+import type { Audio } from 'expo-av';
+import { getAudioPlaybackRuntime } from './audioRuntime';
+import { cachedOrBundledAudio } from './audioCache';
+import { maddAudioFilename } from '@/constants/audioCacheCatalog';
 import { maddSoundAssets } from '@/constants/maddSoundAssets';
 
 // Madd-only bundled recordings. Preserve the actual uploaded filenames,
@@ -41,11 +44,15 @@ export function playMaddSound(id: number, ending: number, muted: boolean): Promi
     // Stop first even if the newly tapped syllable has no supplied recording.
     if (!await releasePlayer() || request !== generation || muted) return;
     const load = maddAssets[id]?.[ending];
-    if (!load) return; // No Alif Madd recording was supplied; never substitute a letter sound.
+    const filename = maddAudioFilename(id, ending);
+    if (!filename) return; // No Alif Madd recording was supplied; never substitute a letter sound.
     let created: Audio.Sound | null = null;
     try {
-      const source = load();
-      created = new Audio.Sound();
+      const runtime = await getAudioPlaybackRuntime();
+      if (!runtime || request !== generation) return;
+      const source = await cachedOrBundledAudio(filename, load);
+      if (source === null || request !== generation) return;
+      created = new runtime.Sound();
       player = created;
       const status = await created.loadAsync(source, { shouldPlay: false });
       if (!status.isLoaded || request !== generation) {
