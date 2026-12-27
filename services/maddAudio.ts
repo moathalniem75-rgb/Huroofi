@@ -41,7 +41,8 @@ export function stopMaddSound(): Promise<void> {
 export type MaddPlaybackErrorHandler = (filename: string, message: string) => void;
 
 // All cards call this same function, queue, Sound instance and load/play sequence.
-// Only the six requested cards opt into the existing bundled introduction map.
+// Only the six requested cards opt into the bundled introduction map,
+// with the exact GitHub recording as fallback when its local loader is unavailable.
 // Calls from every other card retain their original source and silent behavior.
 export function playMaddSound(
   id: number,
@@ -72,10 +73,6 @@ export function playMaddSound(
     }
     const load = intro ? maddIntroSoundAssets[ending] : maddAssets[id]?.[ending];
     if (!filename) return;
-    if (intro && !load) {
-      reportError('The local require() mapping is unavailable. Check the bundled asset manifest.');
-      return;
-    }
     let created: Audio.Sound | null = null;
     try {
       const runtime = await getAudioPlaybackRuntime();
@@ -86,10 +83,19 @@ export function playMaddSound(
         reportError('The shared audio runtime could not initialize. No native error message was returned.');
         return;
       }
-      // These six cards use their literal local require(), with no cache,
-      // prefetch, remote URI, older recording fallback or separate player.
+      // Prefer the literal local require() for these six cards. A missing loader
+      // or unavailable bundled require silently falls back to the exact recording.
+      // Remote fallback requires internet; other Madd cards keep their existing source.
       const source = intro
-        ? (load ? load() : null)
+        ? (() => {
+            try {
+              const bundled = load?.();
+              if (bundled != null) return bundled;
+            } catch { /* Missing bundled introduction: use the remote source without an alert. */ }
+            return {
+              uri: 'https://raw.githubusercontent.com/moathalniem75-rgb/Huroofi/main/assets/audio/' + filename,
+            };
+          })()
         : await cachedOrBundledAudio(filename, load);
       if (request !== generation) return;
       if (source === null) {
